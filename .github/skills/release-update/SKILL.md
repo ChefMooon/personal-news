@@ -71,7 +71,6 @@ If the run is interrupted, resume from the first incomplete step after inspectin
 - electron-builder must keep `releaseType: draft` in `package.json` `build.publish`, so it uploads into the draft the workflow's prepare job created.
 - Installer names come from `build.win.artifactName`; the config's `assets` patterns must match them exactly (`{productName}-{version}-Setup-x64.exe`, its `.blockmap`, and `latest.yml`).
 - Notes reach the draft body from the prepare job; in-app "What's new" uses the bundled `CHANGELOG.md`, so the format check protects both.
-
 ## Files this skill depends on
 
 - `release.config.json`, `.github/workflows/release.yml`
