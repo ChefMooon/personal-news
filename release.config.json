@@ -3,7 +3,7 @@
   "stack": "electron",
   "productName": "Personal News",
   "releaseBranch": "main",
-  "releaseTitle": "{tag}",
+  "releaseTitle": "{version}",
   "versionFiles": ["package.json", "package-lock.json"],
   "changelog": { "file": "CHANGELOG.md", "style": "user", "format": "release-notes-md-v1" },
   "verify": ["npm run lint:check", "npm run typecheck", "npm test", "npm run verify:production:win"],
