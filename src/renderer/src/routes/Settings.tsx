@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import { showUpdateToast } from "../components/UpdateToast";
 import {
   DndContext,
   closestCenter,
@@ -1671,7 +1672,12 @@ function GeneralTab(): React.ReactElement {
       const result = (await window.api.invoke(IPC.UPDATES_INSTALL_UPDATE)) as IpcMutationResult;
       if (!result.ok) return;
       setUpdateStatus((current) => current ? { ...current, installRequested: true } : current);
-      toast.info("Install and restart requested.", { description: "The app will restart if the installer starts successfully. If it remains open, restart manually and check for updates again." });
+      showUpdateToast({
+        kind: "install-requested",
+        title: "Install and restart requested.",
+        description:
+          "The app will restart if the installer starts successfully. If it remains open, restart manually and check for updates again.",
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to request update installation.");
     } finally {

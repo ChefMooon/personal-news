@@ -33,7 +33,7 @@ try {
   await page.locator("[data-dashboard-tab-id]").first().waitFor();
 
   await page.evaluate(() => {
-    window.updateNoticeTest = { installCalls: 0, failInstall: false, status: { state: "idle", supported: true, currentVersion: "99.1.0", downloadedReady: false } };
+    window.updateNoticeTest = { installCalls: 0, failInstall: false, resolveInstall: null, status: { state: "idle", supported: true, currentVersion: "99.1.0", downloadedReady: false } };
     const invoke = window.api.invoke.bind(window.api);
     window.api.invoke = (channel, ...args) => {
       if (channel === "updates:installUpdate") {
@@ -63,7 +63,7 @@ try {
         };
         window.updateNoticeTest.status = requested;
         window.__rendererBrowserEmit("updates:status", requested);
-        return Promise.resolve({ ok: true });
+        return new Promise((resolve) => { window.updateNoticeTest.resolveInstall = resolve; });
       }
       if (channel === "updates:getStatus") return Promise.resolve(window.updateNoticeTest.status);
       return invoke(channel, ...args);
@@ -87,7 +87,7 @@ try {
     Number.parseFloat(getComputedStyle(element).width),
   );
   assert(initialWidth <= 420, `Wide update notice was ${initialWidth}px`);
-  const lightNoticeColors = await notice.evaluate((element) => {
+  const lightNoticeColors = await notice.locator("[data-update-toast]").evaluate((element) => {
     const expected = document.createElement("div");
     expected.style.background = "hsl(var(--card))";
     document.body.append(expected);
@@ -102,6 +102,11 @@ try {
     lightNoticeColors.actual === lightNoticeColors.expected,
     `Light theme notice did not use the card token: ${JSON.stringify(lightNoticeColors)}`,
   );
+  const close = notice.getByRole("button", { name: "Close notification" });
+  await close.waitFor();
+  await close.click();
+  await notice.waitFor({ state: "hidden" });
+  await emit({ state: "available", operationOrigin: "manual", version: "99.1.0", message: "available" });
 
   await emit({ state: "downloaded", downloadedReady: true, version: "99.1.0", message: "downloaded" });
   const downloadedNotice = page
@@ -138,6 +143,11 @@ try {
   });
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.updateNoticeTest.installCalls === 1);
+  await action.waitFor({ state: "visible" });
+  await page.locator('[aria-busy="true"]').waitFor();
+  await action.click({ force: true });
+  assert(await page.evaluate(() => window.updateNoticeTest.installCalls === 1), "Pending install action could be invoked twice");
+  await page.evaluate(() => window.updateNoticeTest.resolveInstall?.({ ok: true }));
   await page.getByText("Install and restart requested.").waitFor();
   await page.getByRole("listitem").filter({ hasText: "Update 99.1.0 is ready." }).waitFor({ state: "hidden" });
   assert(
@@ -164,9 +174,7 @@ try {
     .filter({ hasText: "Installer could not start." });
   await installError.waitFor();
   assert(
-    await installError.evaluate((element) =>
-      element.classList.contains("update-toast"),
-    ),
+    (await installError.locator("[data-update-toast='error']").count()) > 0,
     "Install failure toast did not use update styling",
   );
   await emit({ state: "not-available", operationOrigin: "manual", currentVersion: "99.1.0", message: "latest" });
@@ -182,7 +190,7 @@ try {
   await errorNotice.waitFor();
   await page.waitForTimeout(450);
   const errorNoticeBackground = await errorNotice.evaluate(
-    (element) => getComputedStyle(element).backgroundColor,
+    (element) => getComputedStyle(element.querySelector("[data-update-toast]")).backgroundColor,
   );
   assert(
     errorNoticeBackground !== "rgb(255, 240, 240)",
@@ -207,7 +215,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByText("Update status").waitFor();
-  await page.getByRole("button", { name: "Install and restart" }).waitFor();
+  await page.getByLabel("General").getByRole("button", { name: "Install and restart" }).waitFor();
   assert(errors.length === 0, `Browser errors: ${errors.join("; ")}`);
   console.log(
     JSON.stringify({

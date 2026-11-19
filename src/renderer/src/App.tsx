@@ -34,6 +34,7 @@ import { WhatsNewDialog } from "./components/WhatsNewDialog";
 import { buildNtfyFailureToastContent } from "./lib/ntfyNotifications";
 import { hasReleaseNotesContent } from "./lib/release-notes";
 import { OnboardingGate } from "./components/onboarding/OnboardingGate";
+import { showUpdateToast, TOAST_CLOSE_LABEL } from "./components/UpdateToast";
 
 function AppShell(): React.ReactElement {
   const { loading } = useSidebarConfig();
@@ -71,7 +72,7 @@ function AppShell(): React.ReactElement {
         position="bottom-right"
         richColors
         containerAriaLabel="Notifications"
-        toastOptions={{ closeButtonAriaLabel: "Close notification" }}
+        toastOptions={{ closeButtonAriaLabel: TOAST_CLOSE_LABEL }}
       />
     </RadioPlayerProvider>
   );
@@ -187,9 +188,10 @@ export default function App(): React.ReactElement {
           updateReadyToastIdRef.current = null;
           updateReadyToastVersionRef.current = null;
         }
-        toast.info(`Update${versionLabel} is available.`, {
+        showUpdateToast({
+          kind: "available",
+          title: `Update${versionLabel} is available.`,
           description: "Downloading in the background.",
-          className: "update-toast",
         });
         return;
       }
@@ -200,15 +202,49 @@ export default function App(): React.ReactElement {
         const readyNotes = event.downloadedReleaseNotes ?? event.releaseNotes;
         const readyVersion = event.downloadedVersion ?? event.version ?? "";
         const readyText = "Install now to restart on the latest version.";
-        updateReadyToastIdRef.current = toast.success(`Update${versionLabel} is ready.`, {
-          description:
-            readyNotes && hasReleaseNotesContent(readyNotes) ? (
-              <span>
-                {readyText}{" "}
-                <button
-                  type="button"
-                  className="underline underline-offset-2 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                  onClick={() =>
+        updateReadyToastIdRef.current = showUpdateToast({
+          kind: "ready",
+          title: `Update${versionLabel} is ready.`,
+          description: readyText,
+          duration: Infinity,
+          action: {
+            label: "Install and restart",
+            onClick: () =>
+              window.api
+                .invoke(IPC.UPDATES_INSTALL_UPDATE)
+                .then((result) => {
+                  const mutation = result as IpcMutationResult;
+                  if (!mutation.ok) return;
+
+                  if (updateReadyToastIdRef.current !== null) {
+                    toast.dismiss(updateReadyToastIdRef.current);
+                    updateReadyToastIdRef.current = null;
+                    updateReadyToastVersionRef.current = null;
+                  }
+                  showUpdateToast({
+                    kind: "install-requested",
+                    title: "Install and restart requested.",
+                    description:
+                      "The app will restart if the installer starts successfully. If it remains open, restart manually and check for updates again.",
+                  });
+                })
+                .catch((error: unknown) => {
+                  const message =
+                    error instanceof Error
+                      ? error.message
+                      : "Unable to install update.";
+                  showUpdateToast({
+                    kind: "error",
+                    title: "Update error",
+                    description: message,
+                  });
+                }),
+          },
+          link:
+            readyNotes && hasReleaseNotesContent(readyNotes)
+              ? {
+                  label: "See what's new",
+                  onClick: () =>
                     setWhatsNew((current) =>
                       // Never replace an open dialog: swapping out the installed
                       // one would skip its acknowledgement.
@@ -222,64 +258,32 @@ export default function App(): React.ReactElement {
                             variant: "incoming",
                             open: true,
                           },
-                    )
-                  }
-                >
-                  See what's new
-                </button>
-              </span>
-            ) : (
-              readyText
-            ),
-          duration: Infinity,
-          className: "update-toast",
-          classNames: { actionButton: "update-toast__action" },
-          action: {
-            label: "Install and restart",
-            onClick: () => {
-              window.api
-                .invoke(IPC.UPDATES_INSTALL_UPDATE)
-                .then((result) => {
-                  const mutation = result as IpcMutationResult;
-                  if (!mutation.ok) {
-                    return;
-                  }
-                  if (updateReadyToastIdRef.current !== null) {
-                    toast.dismiss(updateReadyToastIdRef.current);
-                    updateReadyToastIdRef.current = null;
-                    updateReadyToastVersionRef.current = null;
-                  }
-                  toast.info("Install and restart requested.", { description: "The app will restart if the installer starts successfully. If it remains open, restart manually and check for updates again.", className: "update-toast" });
-                })
-                .catch((error: unknown) => {
-                  const message =
-                    error instanceof Error
-                      ? error.message
-                      : "Unable to install update.";
-                  toast.error(message, { className: "update-toast" });
-                });
-            },
-          },
+                    ),
+                }
+              : undefined,
         });
         return;
       }
 
       if (event.state === "not-available") {
         if (event.operationOrigin !== "manual") return;
-        toast.success("You are already on the latest version.", {
+        showUpdateToast({
+          kind: "up-to-date",
+          title: "You are already on the latest version.",
           description: `Current version: ${event.currentVersion}`,
-          className: "update-toast",
         });
         return;
       }
 
       if (event.state === "error") {
-        toast.error(
-          event.friendlyMessage ||
+        showUpdateToast({
+          kind: "error",
+          title: "Update error",
+          description:
+            event.friendlyMessage ||
             event.message ||
             "Auto-update encountered an error.",
-          { className: "update-toast" },
-        );
+        });
       }
     };
 

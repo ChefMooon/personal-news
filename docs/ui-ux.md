@@ -574,7 +574,7 @@ Key components expected:
 - Layout is responsive to window width in the sense that carousels and columns reflow gracefully, but no mobile breakpoints are required.
 - The window can be resized freely. Widget layout remains single-column vertical stack regardless of width.
 - Closing the window hides it to the system tray by default. The first close shows a non-blocking toast explaining that the app is still running in the tray.
-- Auto-update state is surfaced as non-blocking toasts: update available, download ready, and recoverable error states.
+- Auto-update state is surfaced as non-blocking themed cards through Sonner's `toast.custom`: update available, download ready, install requested, up-to-date, and recoverable error states. The cards use the shared `Card` and `Button` components with theme tokens, a primary icon tile, a title, and muted 14px body text. The ready toast persists with "See what's new" and "Install and restart" actions.
 
 ---
 
@@ -586,7 +586,7 @@ Key components expected:
 - WCAG AA accessibility audit completed (v1 scope).
 - Keyboard-only coverage verified across route-level views and major interactive components.
 - Live update surfaces include assistive announcements (`aria-live` / `role="log"`) for script output and analytics refresh states.
-- Toast notifications are exposed through an accessible Sonner container (`containerAriaLabel`) with an explicit close-button aria label.
+- Toast notifications are exposed through the accessible Sonner container labeled "Notifications". Update toasts include a close button labeled "Close notification" with a "Close" tooltip. Color is never the only status signal; toast body text is at least 14px and normal text maintains WCAG AA contrast of at least 4.5:1.
 - Contrast-sensitive hardcoded status colors were replaced or adjusted to use theme-driven semantic tokens / higher-contrast variants.
 - Form controls in Settings and modal workflows were audited for accessible labels (`label` + `id` or explicit `aria-label`).
 - Color contrast for normal text remains held to WCAG AA 4.5:1 minimum; theme token changes must continue to be checked before shipping custom palettes.

@@ -37,6 +37,15 @@ scenario before considering the change validated. The live preview lets an agent
 interact with the UI; it does not by itself provide automated coverage for
 behavior outside the matrix.
 
+To capture the themed update-toast states in dark and light themes, run:
+
+```powershell
+npm run screenshot:update-toasts
+```
+
+The script writes timestamped PNGs under
+`artifacts/update-toasts/<timestamp>/` and prints contrast results to stdout.
+
 ### What's new notes
 
 Run the release-notes browser scenario with:
