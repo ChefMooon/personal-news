@@ -25,19 +25,10 @@ export interface AstronomyContentPolicy {
   visibleSections: AstronomySection[];
   eventLimit: number | null;
   planetLimit: number | null;
-  detailsAvailable: boolean;
   isCapped: boolean;
   stacked: boolean;
   verticalOverflow: "none" | "content" | "viewport";
   measureRuntimeRows: boolean;
-}
-
-function groupHasData(
-  snapshot: AstronomySnapshot | null,
-  group: keyof AstronomySnapshot["groups"],
-): boolean {
-  const value = snapshot?.groups[group];
-  return value?.status !== "unavailable" && value?.data != null;
 }
 
 export function getAstronomyContentPolicy(
@@ -46,7 +37,6 @@ export function getAstronomyContentPolicy(
   const presentation = input.size;
   const stacked =
     presentation === "medium" && (input.availableWidth ?? 0) < 560;
-  const detailsAvailable = presentation !== "large";
   const detailed =
     presentation === "large" && input.savedViewMode === "detailed";
 
@@ -57,7 +47,6 @@ export function getAstronomyContentPolicy(
       visibleSections: ["horizon", "moon"],
       eventLimit: 0,
       planetLimit: 0,
-      detailsAvailable,
       isCapped: true,
       stacked: false,
       verticalOverflow: "none",
@@ -79,7 +68,6 @@ export function getAstronomyContentPolicy(
       ],
       eventLimit: 5,
       planetLimit: 0,
-      detailsAvailable,
       isCapped: true,
       stacked,
       verticalOverflow: "none",
@@ -102,7 +90,6 @@ export function getAstronomyContentPolicy(
       ],
       eventLimit: null,
       planetLimit: 7,
-      detailsAvailable: false,
       isCapped: false,
       stacked: false,
       verticalOverflow: "content",
@@ -116,22 +103,9 @@ export function getAstronomyContentPolicy(
     visibleSections: ["horizon", "moon", "next-phase", "events"],
     eventLimit: 5,
     planetLimit: 0,
-    detailsAvailable: false,
     isCapped: false,
     stacked: false,
     verticalOverflow: "content",
     measureRuntimeRows: false,
   };
-}
-
-export function astronomyHasOmittedDetail(
-  policy: AstronomyContentPolicy,
-  snapshot: AstronomySnapshot | null,
-): boolean {
-  if (!policy.detailsAvailable) return false;
-  return (
-    policy.isCapped ||
-    groupHasData(snapshot, "planets") ||
-    groupHasData(snapshot, "horizon")
-  );
 }

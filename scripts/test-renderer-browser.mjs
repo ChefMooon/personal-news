@@ -279,89 +279,92 @@ try {
           `${moduleId}/${size} rendered a loading/error/empty state: ${content.slice(0, 260)}`,
         );
         if (moduleId === "weather" || moduleId === "astronomy") {
-          const actionName = moduleId === "weather" ? "Astronomy" : "Details";
+          const actionName =
+            moduleId === "weather" ? "Astronomy" : "Astronomy details";
           const details = widget.getByRole("link", {
             name: actionName,
             exact: true,
           });
-          if (moduleId === "astronomy" && size === "large") {
-            assert(
-              (await details.count()) === 0,
-              "Astronomy Large must not add a Details action",
-            );
-          } else {
-            await details.waitFor({ state: "visible", timeout: 10000 });
-            const fullyReachable = await details.evaluate((element) => {
-              const widget = element.closest("[data-widget-instance-id]");
-              if (!widget) return false;
-              const bounds = element.getBoundingClientRect();
-              const widgetBounds = widget.getBoundingClientRect();
+          await details.waitFor({ state: "visible", timeout: 10000 });
+          const fullyReachable = await details.evaluate((element) => {
+            const widget = element.closest("[data-widget-instance-id]");
+            if (!widget) return false;
+            const bounds = element.getBoundingClientRect();
+            const widgetBounds = widget.getBoundingClientRect();
+            if (
+              bounds.width <= 0 ||
+              bounds.height <= 0 ||
+              bounds.left < widgetBounds.left ||
+              bounds.right > widgetBounds.right ||
+              bounds.top < widgetBounds.top ||
+              bounds.bottom > widgetBounds.bottom
+            ) {
+              return false;
+            }
+            let parent = element.parentElement;
+            while (parent && parent !== widget) {
+              const parentBounds = parent.getBoundingClientRect();
+              const style = getComputedStyle(parent);
               if (
-                bounds.width <= 0 ||
-                bounds.height <= 0 ||
-                bounds.left < widgetBounds.left ||
-                bounds.right > widgetBounds.right ||
-                bounds.top < widgetBounds.top ||
-                bounds.bottom > widgetBounds.bottom
+                style.overflowX !== "visible" &&
+                (bounds.left < parentBounds.left ||
+                  bounds.right > parentBounds.right)
               ) {
                 return false;
               }
-              let parent = element.parentElement;
-              while (parent && parent !== widget) {
-                const parentBounds = parent.getBoundingClientRect();
-                const style = getComputedStyle(parent);
-                if (
-                  style.overflowX !== "visible" &&
-                  (bounds.left < parentBounds.left ||
-                    bounds.right > parentBounds.right)
-                ) {
-                  return false;
-                }
-                if (
-                  style.overflowY !== "visible" &&
-                  (bounds.top < parentBounds.top ||
-                    bounds.bottom > parentBounds.bottom)
-                ) {
-                  return false;
-                }
-                parent = parent.parentElement;
+              if (
+                style.overflowY !== "visible" &&
+                (bounds.top < parentBounds.top ||
+                  bounds.bottom > parentBounds.bottom)
+              ) {
+                return false;
               }
-              return true;
-            });
-            assert(
-              fullyReachable,
-              `${moduleId}/${size} Details action is clipped at ${projection.columns} columns`,
-            );
-            if (moduleId === "weather") {
-              const inHeader = await details.evaluate((element) => {
-                const widget = element.closest("[data-widget-instance-id]");
-                if (!widget) return false;
-                const settings = widget.querySelector(
-                  '[aria-label="Weather widget settings"]',
-                );
-                if (!settings) return false;
-                const bounds = element.getBoundingClientRect();
-                const widgetBounds = widget.getBoundingClientRect();
-                const settingsBounds = settings.getBoundingClientRect();
-                return {
-                  inTopRight:
-                    bounds.top < widgetBounds.top + 80 &&
-                    widgetBounds.right - settingsBounds.right < 64,
-                  adjacent:
-                    element.nextElementSibling === settings &&
-                    bounds.right <= settingsBounds.left,
-                  linkRight: bounds.right,
-                  settingsLeft: settingsBounds.left,
-                  settingsRight: settingsBounds.right,
-                  widgetRight: widgetBounds.right,
-                };
-              });
-              assert(
-                inHeader && inHeader.inTopRight && inHeader.adjacent,
-                `Weather/${size} Astronomy action is not immediately left of settings in the top-right header: ${JSON.stringify(inHeader)}`,
-              );
+              parent = parent.parentElement;
             }
-          }
+            return true;
+          });
+          assert(
+            fullyReachable,
+            `${moduleId}/${size} details link is clipped at ${projection.columns} columns`,
+          );
+          const inHeader = await details.evaluate((element) => {
+            const header = element.closest(".card-header");
+            const widget = element.closest("[data-widget-instance-id]");
+            if (!header || !widget || !header.contains(element)) return false;
+            const settings = header.querySelector(
+              '[aria-label$="widget settings"]',
+            );
+            if (!settings) return false;
+            const bounds = element.getBoundingClientRect();
+            const headerBounds = header.getBoundingClientRect();
+            const clusterBounds = element.parentElement.getBoundingClientRect();
+            const widgetBounds = widget.getBoundingClientRect();
+            const settingsBounds = settings.getBoundingClientRect();
+            const headerStyle = getComputedStyle(header);
+            const headerContentRight =
+              headerBounds.right - parseFloat(headerStyle.paddingRight);
+            return {
+              insideHeader:
+                bounds.top >= headerBounds.top &&
+                bounds.bottom <= headerBounds.bottom,
+              insideWidget:
+                bounds.left >= widgetBounds.left &&
+                bounds.right <= widgetBounds.right,
+              clusterInsideHeaderContent:
+                clusterBounds.right <= headerContentRight + 1,
+              adjacent:
+                element.nextElementSibling === settings &&
+                bounds.right <= settingsBounds.left,
+            };
+          });
+          assert(
+            inHeader &&
+              inHeader.insideHeader &&
+              inHeader.insideWidget &&
+              inHeader.clusterInsideHeaderContent &&
+              inHeader.adjacent,
+            `${moduleId}/${size} details link or header cluster is outside or overflows its header: ${JSON.stringify(inHeader)}`,
+          );
         }
       }
 
@@ -648,7 +651,7 @@ try {
     '[data-widget-instance-id="pn_dev_fixture_widget_astronomy_medium"]',
   );
   await astronomyWidget
-    .getByRole("link", { name: "Details", exact: true })
+    .getByRole("link", { name: "Astronomy details", exact: true })
     .click();
   await page.getByText("Astronomy details", { exact: true }).waitFor({
     state: "visible",
@@ -726,7 +729,7 @@ try {
       '[data-widget-instance-id="pn_dev_fixture_widget_astronomy_medium"]',
     );
     const detailsButton = widget.getByRole("link", {
-      name: "Details",
+      name: "Astronomy details",
       exact: true,
     });
     await detailsButton.waitFor({ state: "visible", timeout: 10000 });
@@ -1684,7 +1687,8 @@ try {
         ? astronomyWidgetIds[size]
         : weatherWidgetIds[size];
     const widget = page.locator(`[data-widget-instance-id="${widgetId}"]`);
-    const actionName = moduleId === "weather" ? "Astronomy" : "Details";
+    const actionName =
+      moduleId === "weather" ? "Astronomy" : "Astronomy details";
     const action = widget.getByRole("link", {
       name: actionName,
       exact: true,
@@ -1831,10 +1835,10 @@ try {
   await page
     .locator('[data-dashboard-tab-id="pn_dev_fixture_dashboard_astronomy"]')
     .click();
-  for (const size of ["small", "medium"]) {
+  for (const size of ["small", "medium", "large"]) {
     const detailsLink = page
       .locator(`[data-widget-instance-id="${astronomyWidgetIds[size]}"]`)
-      .getByRole("link", { name: "Details", exact: true });
+      .getByRole("link", { name: "Astronomy details", exact: true });
     await detailsLink.waitFor({ state: "visible", timeout: 10000 });
     assert(
       (await detailsLink.count()) === 1,
@@ -1847,15 +1851,6 @@ try {
   await astronomyLargeWidget
     .getByRole("heading", { name: "Moon", exact: true })
     .waitFor({ state: "visible", timeout: 10000 });
-  assert(
-    (await astronomyLargeWidget
-      .getByRole("link", {
-        name: "Details",
-        exact: true,
-      })
-      .count()) === 0,
-    "Astronomy Large must not add a Details action",
-  );
   const easternLargeConfig = {
     astronomyWidgetLocations: {
       [astronomyWidgetIds.large]: easternId,
@@ -1887,11 +1882,11 @@ try {
     ) &&
       (await configuredLargeWidget
         .getByRole("link", {
-          name: "Details",
+          name: "Astronomy details",
           exact: true,
         })
-        .count()) === 0,
-    `Astronomy Large changed its uncapped content or gained a Details action: ${largeAstronomyText.slice(0, 320)}`,
+        .count()) === 1,
+    `Astronomy Large changed its uncapped content or lost its details link: ${largeAstronomyText.slice(0, 320)}`,
   );
 
   await openFixtureDashboard("weather", {
@@ -1913,7 +1908,7 @@ try {
         exact: true,
       })
       .count()) === 0,
-    "Weather without an effective location exposed a Details action",
+    "Weather without an effective location exposed a details link",
   );
   await openFixtureDashboard("weather", {
     weatherWidgetConfigs: {
@@ -1967,7 +1962,7 @@ try {
     assert(
       (await page
         .locator(`[data-widget-instance-id="${astronomyWidgetIds[size]}"]`)
-        .getByRole("link", { name: "Details", exact: true })
+        .getByRole("link", { name: "Astronomy details", exact: true })
         .count()) === 0,
       `Global Astronomy off left the Astronomy ${size} entry point visible`,
     );

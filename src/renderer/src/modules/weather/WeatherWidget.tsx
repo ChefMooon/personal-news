@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { CloudSun, RefreshCcw, RotateCcw, Settings2, X } from "lucide-react";
+import {
+  CloudSun,
+  MoonStar,
+  RefreshCcw,
+  RotateCcw,
+  Settings2,
+  X,
+} from "lucide-react";
 import { useWidgetInstance } from "../../contexts/WidgetInstanceContext";
 import { useAstronomyEnabled } from "../../contexts/AstronomyEnabledContext";
 import {
@@ -33,7 +40,7 @@ import { WeatherSmall } from "./WeatherSmall";
 import { WeatherMedium } from "./WeatherMedium";
 import { WeatherLarge } from "./WeatherLarge";
 import { WeatherRefreshStatus } from "./WeatherRefreshStatus";
-import { WeatherAstronomyDetailsLink } from "./WeatherAstronomy";
+import { AstronomyDetailsLink } from "../../components/AstronomyDetailsLink";
 import { useWeatherRefresh } from "./useWeatherRefresh";
 import { getWeatherContentPolicy } from "./weather-content-policy";
 import { registerRendererModule } from "../registry";
@@ -211,7 +218,11 @@ function WeatherWidget(): React.ReactElement {
               policy.showAstronomy &&
               effectiveLocationId &&
               snapshot?.location.timezone && (
-                <WeatherAstronomyDetailsLink locationId={effectiveLocationId} />
+                <AstronomyDetailsLink
+                  locationId={effectiveLocationId}
+                  icon={MoonStar}
+                  label="Astronomy"
+                />
               )}
             {isEditing ? (
               <div className="flex items-center gap-0.5">

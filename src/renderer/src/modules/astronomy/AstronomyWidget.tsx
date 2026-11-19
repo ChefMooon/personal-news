@@ -1,7 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Link } from "react-router-dom";
-import { MoonStar, RefreshCcw, RotateCcw, Settings2, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  MoonStar,
+  RefreshCcw,
+  RotateCcw,
+  Settings2,
+  X,
+} from "lucide-react";
 import { useWidgetInstance } from "../../contexts/WidgetInstanceContext";
 import { useAstronomyEnabled } from "../../contexts/AstronomyEnabledContext";
 import {
@@ -35,6 +41,7 @@ import {
   AlertDialogTrigger,
 } from "../../components/ui/alert-dialog";
 import { WidgetSizeControl } from "../../components/WidgetSizeControl";
+import { AstronomyDetailsLink } from "../../components/AstronomyDetailsLink";
 import { registerRendererModule } from "../registry";
 import { IPC, type AstronomyRefreshResult } from "../../../../shared/ipc-types";
 import { getAstronomyContentPolicy } from "./astronomy-content-policy";
@@ -82,7 +89,6 @@ function AstronomyWidget(): React.ReactElement {
     null,
   );
   const [refreshing, setRefreshing] = useState(false);
-  const [disclosed, setDisclosed] = useState(false);
   const [contentWidth, setContentWidth] = useState<number | null>(null);
   const lastManualRefreshAt = useRef<number | null>(null);
   const cardContentRef = useRef<HTMLDivElement | null>(null);
@@ -139,7 +145,6 @@ function AstronomyWidget(): React.ReactElement {
   }, [
     contentPolicy.measureRuntimeRows,
     contentWidth,
-    disclosed,
     isEditing,
     onRuntimeRowsChange,
     size,
@@ -305,22 +310,24 @@ function AstronomyWidget(): React.ReactElement {
   return (
     <Card className="flex min-h-0 flex-col">
       <CardHeader className="pb-2">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <MoonStar className="h-5 w-5 text-primary" />
-              {widgetTitle}
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <div className="min-w-0">
+            <CardTitle className="flex min-w-0 items-center gap-2 text-base">
+              <MoonStar className="h-5 w-5 shrink-0 text-primary" />
+              <span className="truncate" title={widgetTitle}>
+                {widgetTitle}
+              </span>
             </CardTitle>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 [&>a]:shrink-0 [&>button]:shrink-0">
             {!isEditing && (
               <>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="min-w-0 truncate text-[11px] text-muted-foreground">
                   Calculated: {calculatedLabel ?? "Never"}
                 </p>
                 <button
                   type="button"
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   onClick={() => void refreshNow()}
                   disabled={refreshing || !effectiveLocationId}
                   aria-label="Refresh astronomy data"
@@ -329,6 +336,13 @@ function AstronomyWidget(): React.ReactElement {
                     className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
                   />
                 </button>
+                {featureEnabled && effectiveLocationId && (
+                  <AstronomyDetailsLink
+                    locationId={effectiveLocationId}
+                    icon={ArrowUpRight}
+                    label="Astronomy details"
+                  />
+                )}
               </>
             )}
             {isEditing ? (
@@ -382,7 +396,7 @@ function AstronomyWidget(): React.ReactElement {
             ) : (
               <button
                 type="button"
-                className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 aria-label="Astronomy widget settings"
                 onClick={handleOpenEdit}
               >
@@ -429,20 +443,6 @@ function AstronomyWidget(): React.ReactElement {
             </div>
           )}
         </div>
-        {!isEditing &&
-          featureEnabled &&
-          contentPolicy.detailsAvailable &&
-          effectiveLocationId && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-end bg-gradient-to-t from-background via-background/95 to-transparent px-2 pb-1 pt-4">
-              <Link
-                to={`/astronomy/details?locationId=${encodeURIComponent(effectiveLocationId)}`}
-                className="pointer-events-auto inline-flex min-h-7 items-center rounded px-2 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => setDisclosed(true)}
-              >
-                {disclosed ? "Open full details" : "Details"}
-              </Link>
-            </div>
-          )}
       </CardContent>
     </Card>
   );
