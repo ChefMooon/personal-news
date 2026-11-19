@@ -210,6 +210,18 @@ after changing size, as well as keyboard dismissal and focusable controls.
 
 ## Data and interaction states
 
+### Manual sync button
+
+Use the shared `SyncButton` for manual refresh actions. Keep its key bindings
+and accessible names consistent: idle uses the action label (normally “Sync”),
+running uses “Stop sync”, and cancellation uses “Stopping sync”. While
+stopping, expose `aria-disabled="true"` and ignore repeated activation. During
+a running sync, the refresh glyph changes to an X on hover and keyboard focus;
+retain a visible focus ring and suppress spinner animation under reduced-motion
+preferences. Cancellation feedback uses the shared progress copy, such as
+“Stopped, 1 of 3 updated.” A cancelled Weather refresh must release its manual
+refresh cooldown.
+
 Make the states that apply to the widget distinct and understandable:
 
 - **Loading:** distinguish the initial load from a background refresh. When

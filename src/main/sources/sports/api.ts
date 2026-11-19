@@ -8,6 +8,13 @@ import type {
 import { normalizeEventStatus } from "./status";
 import { isElectronHarnessRun } from "../../harness-mode";
 import { fetchBoundedText } from "../../security/network";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const sportsSignalStorage = new AsyncLocalStorage<AbortSignal>();
+
+export function runWithSportsSignal<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T> {
+  return sportsSignalStorage.run(signal, task);
+}
 
 const SPORTS_DB_FREE_API_KEY = "123";
 const DEFAULT_SPORTS_DB_BASE_URL = `https://www.thesportsdb.com/api/v1/json/${SPORTS_DB_FREE_API_KEY}`;
@@ -272,6 +279,17 @@ function delay(ms: number): Promise<void> {
   });
 }
 
+function abortableSportsDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  if (!signal) return delay(ms);
+  if (signal.aborted) return Promise.reject(signal.reason ?? new DOMException("The operation was aborted", "AbortError"));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { cleanup(); resolve(); }, ms);
+    const onAbort = () => { clearTimeout(timer); cleanup(); reject(signal.reason ?? new DOMException("The operation was aborted", "AbortError")); };
+    const cleanup = () => signal.removeEventListener("abort", onAbort);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 function parseRetryAfterMs(value: string | null): number | null {
   if (!value) {
     return null;
@@ -327,7 +345,20 @@ async function scheduleSportsRequest<T>(
     releaseQueue = resolve;
   });
 
-  await previous;
+  const signal = sportsSignalStorage.getStore();
+  const abortError = () => signal?.reason ?? new DOMException("The operation was aborted", "AbortError");
+  let holdSlotUntilPreviousSettles = false;
+  try {
+  if (signal) {
+    holdSlotUntilPreviousSettles = true;
+    if (signal.aborted) throw abortError();
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = () => { cleanup(); reject(abortError()); };
+      const cleanup = () => signal.removeEventListener("abort", onAbort);
+      signal.addEventListener("abort", onAbort, { once: true });
+      previous.then(() => { cleanup(); holdSlotUntilPreviousSettles = false; resolve(); }, (error) => { cleanup(); holdSlotUntilPreviousSettles = false; reject(error); });
+    });
+  } else await previous;
 
   const waitMs = Math.max(
     0,
@@ -335,8 +366,18 @@ async function scheduleSportsRequest<T>(
     minimumInterval - (Date.now() - state.lastAt),
   );
   if (waitMs > 0) {
-    await delay(waitMs);
+    if (signal) {
+      if (signal.aborted) throw abortError();
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => { cleanup(); resolve(); }, waitMs);
+        const onAbort = () => { clearTimeout(timer); cleanup(); reject(abortError()); };
+        const cleanup = () => signal.removeEventListener("abort", onAbort);
+        signal.addEventListener("abort", onAbort, { once: true });
+      });
+    } else await delay(waitMs);
   }
+
+  if (signal?.aborted) throw abortError();
 
   state.lastAt = Date.now();
 
@@ -348,7 +389,7 @@ async function scheduleSportsRequest<T>(
         : result && typeof result === "object" && "response" in result
           ? (result as { response?: unknown }).response
           : null;
-    if (response instanceof Response && response.status === 429) {
+    if (!signal?.aborted && response instanceof Response && response.status === 429) {
       const retryAfter =
         parseRetryAfterMs(response.headers.get("retry-after")) ?? 1_000;
       state.cooldownUntil = Math.max(
@@ -359,6 +400,14 @@ async function scheduleSportsRequest<T>(
     return result;
   } finally {
     releaseQueue();
+  }
+  } catch (error) {
+    if (holdSlotUntilPreviousSettles) {
+      void previous.then(releaseQueue, releaseQueue);
+    } else {
+      releaseQueue();
+    }
+    throw error;
   }
 }
 
@@ -372,19 +421,25 @@ function retryDelay(url: string, response: Response, attempt: number): number {
 }
 
 async function fetchText(url: string): Promise<string> {
+  const signal = sportsSignalStorage.getStore();
   const cached = responseCache.get(url);
   if (cached && cached.expiresAt > Date.now()) return cached.body;
   if (cached) responseCache.delete(url);
-  const pending = inFlightGets.get(url);
+  const pending = signal ? undefined : inFlightGets.get(url);
   if (pending) return pending;
   const task = (async () => {
     let lastError: unknown;
     for (let attempt = 0; attempt <= SPORTS_API_MAX_RETRIES; attempt += 1) {
       let timeout: ReturnType<typeof setTimeout> | undefined;
+      let controller: AbortController | undefined;
+      let relayAbort: (() => void) | undefined;
       try {
         const result = await scheduleSportsRequest(url, () => {
-          const controller = new AbortController();
-          timeout = setTimeout(() => controller.abort(), SPORTS_API_TIMEOUT_MS);
+          controller = new AbortController();
+          relayAbort = () => controller?.abort(signal?.reason);
+          if (signal?.aborted) relayAbort();
+          else signal?.addEventListener("abort", relayAbort, { once: true });
+          timeout = setTimeout(() => controller?.abort(), SPORTS_API_TIMEOUT_MS);
           return fetchBoundedText(url, {
             headers: { Accept: "application/json" },
             signal: controller.signal,
@@ -401,12 +456,14 @@ async function fetchText(url: string): Promise<string> {
         });
         const { response, text: body } = result;
         if (!response.ok) {
+          if (signal?.aborted) throw signal.reason ?? new DOMException("The operation was aborted", "AbortError");
           if (
             isTransientSportsApiStatus(response.status) &&
             attempt < SPORTS_API_MAX_RETRIES
           ) {
+            if (signal?.aborted) throw signal.reason;
             const wait = retryDelay(url, response, attempt);
-            await delay(wait);
+            await abortableSportsDelay(wait, signal);
             continue;
           }
           throw new Error(
@@ -437,12 +494,14 @@ async function fetchText(url: string): Promise<string> {
         return body;
       } catch (error) {
         lastError = error;
+        if (signal?.aborted) throw signal.reason ?? error;
         if (error instanceof Error && / returned HTTP \d+/.test(error.message))
           break;
         if (attempt >= SPORTS_API_MAX_RETRIES) break;
-        await delay(Math.min(1_000 * 2 ** attempt, 8_000));
+        await abortableSportsDelay(Math.min(1_000 * 2 ** attempt, 8_000), signal);
       } finally {
         if (timeout) clearTimeout(timeout);
+        if (relayAbort) signal?.removeEventListener("abort", relayAbort);
       }
     }
     const reason =
@@ -455,11 +514,11 @@ async function fetchText(url: string): Promise<string> {
       `Sports provider request failed (${new URL(url).hostname}${new URL(url).pathname}): ${reason}`,
     );
   })();
-  inFlightGets.set(url, task);
+  if (!signal) inFlightGets.set(url, task);
   try {
     return await task;
   } finally {
-    inFlightGets.delete(url);
+    if (!signal) inFlightGets.delete(url);
   }
 }
 

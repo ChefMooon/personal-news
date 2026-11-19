@@ -50,6 +50,9 @@ import { AstronomyMedium } from "./AstronomyMedium";
 import { AstronomyLarge } from "./AstronomyLarge";
 import { AstronomySettingsPanel } from "./AstronomySettingsPanel";
 import { formatCalculatedAt } from "./astronomy-display";
+import { useSyncButton } from "../../hooks/useSyncState";
+import { SyncButton } from "../../components/ui/sync-button";
+import { formatStoppedNote } from "../../../../shared/sync";
 
 function AstronomyWidget(): React.ReactElement {
   const {
@@ -88,7 +91,6 @@ function AstronomyWidget(): React.ReactElement {
   const [editContentHeight, setEditContentHeight] = useState<number | null>(
     null,
   );
-  const [refreshing, setRefreshing] = useState(false);
   const [contentWidth, setContentWidth] = useState<number | null>(null);
   const lastManualRefreshAt = useRef<number | null>(null);
   const cardContentRef = useRef<HTMLDivElement | null>(null);
@@ -188,30 +190,37 @@ function AstronomyWidget(): React.ReactElement {
     weatherSettings.timeFormat,
   );
 
-  const refreshNow = async (): Promise<void> => {
-    if (!featureEnabled || !effectiveLocationId) return;
+  const startRefresh = async (): Promise<AstronomyRefreshResult> => {
+    if (!featureEnabled || !effectiveLocationId) {
+      return { ok: false, error: "Astronomy is unavailable.", refreshedCount: 0 };
+    }
     const now = Date.now();
+    const previousRefreshAt = lastManualRefreshAt.current;
     if (
-      lastManualRefreshAt.current != null &&
-      now - lastManualRefreshAt.current < 60_000
+      previousRefreshAt != null &&
+      now - previousRefreshAt < 60_000
     ) {
       const secsLeft = Math.ceil(
-        (60_000 - (now - lastManualRefreshAt.current)) / 1000,
+        (60_000 - (now - previousRefreshAt)) / 1000,
       );
       toast.warning(`Please wait ${secsLeft}s before refreshing again.`);
-      return;
+      return { ok: false, error: "Refresh is cooling down.", refreshedCount: 0 };
     }
 
-    setRefreshing(true);
     lastManualRefreshAt.current = now;
     try {
       const result = (await window.api.invoke(
         IPC.ASTRONOMY_REFRESH,
         effectiveLocationId,
       )) as AstronomyRefreshResult;
+      if (result.cancelled) {
+        lastManualRefreshAt.current = previousRefreshAt;
+        toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
+        return result;
+      }
       if (!result.ok) {
         toast.error(result.error ?? "Failed to refresh astronomy data.");
-        return;
+        return result;
       }
       refetchStatus();
       toast.success(
@@ -219,17 +228,17 @@ function AstronomyWidget(): React.ReactElement {
           ? "Astronomy data refreshed."
           : "No astronomy data was refreshed.",
       );
+      return result;
     } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Failed to refresh astronomy data.",
-      );
-    } finally {
-      setRefreshing(false);
+      const message = err instanceof Error ? err.message : "Failed to refresh astronomy data.";
+      toast.error(message);
+      return { ok: false, error: message, refreshedCount: 0 };
     }
   };
-
+  const { status: refreshStatus, onClick: onSyncClick } = useSyncButton({
+    keys: ["astronomy"],
+    start: startRefresh,
+  });
   function handleOpenEdit(): void {
     const currentHeight =
       cardContentRef.current?.getBoundingClientRect().height;
@@ -325,17 +334,12 @@ function AstronomyWidget(): React.ReactElement {
                 <p className="min-w-0 truncate text-[11px] text-muted-foreground">
                   Calculated: {calculatedLabel ?? "Never"}
                 </p>
-                <button
-                  type="button"
-                  className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  onClick={() => void refreshNow()}
-                  disabled={refreshing || !effectiveLocationId}
-                  aria-label="Refresh astronomy data"
-                >
-                  <RefreshCcw
-                    className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-                  />
-                </button>
+                <SyncButton
+                  status={refreshStatus}
+                  onClick={onSyncClick}
+                  idleLabel="Refresh astronomy data"
+                  disabled={!effectiveLocationId || !featureEnabled}
+                />
                 {featureEnabled && effectiveLocationId && (
                   <AstronomyDetailsLink
                     locationId={effectiveLocationId}

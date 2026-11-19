@@ -22,6 +22,7 @@ import {
   SUPPORTED_SPORTS,
   normalizeSportsPollIntervalMinutes,
   normalizeSportsStartupRefreshStaleMinutes,
+  isSupportedSport,
   type SupportedSport,
 } from "../../../shared/sports";
 import { getSetting, setSetting } from "../../settings/store";
@@ -43,6 +44,7 @@ import {
   fetchNextEventsForTeam,
   fetchTeamDetailsInLeague,
   searchTeams as searchTeamsFromApi,
+  runWithSportsSignal,
 } from "./api";
 import {
   getAdjacentLocalDateKeys,
@@ -71,6 +73,8 @@ import {
   upsertTrackedTeam,
 } from "./cache";
 import { isLiveSportEvent } from "./status";
+import { syncRegistry, type SyncContext, type SyncOutcome } from "../../sync/registry";
+import type { SyncKey } from "../../../shared/sync";
 
 const SPORTS_POLL_INTERVAL_KEY = "sports_poll_interval_minutes";
 const SPORTS_STARTUP_REFRESH_STALE_MINUTES_KEY =
@@ -98,11 +102,19 @@ const refreshPromises = new Map<
   string,
   { promise: Promise<void>; force: boolean }
 >();
-const queuedForcedRefreshes = new Map<string, Promise<void>>();
+const queuedForcedRefreshes = new Map<string, Promise<SyncOutcome<void>>>();
+const activeRefreshOutcomes = new Map<string, Promise<SyncOutcome<void>>>();
 const liveRefreshPromises = new Map<string, Promise<void>>();
 const badgeRefreshPromises = new Map<string, Promise<void>>();
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 const liveRefreshTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function withSportsSignal<T>(signal: AbortSignal | undefined, task: () => Promise<T>): Promise<T> {
+  if (!signal) return task();
+  let run: typeof runWithSportsSignal | undefined;
+  try { run = runWithSportsSignal; } catch { run = undefined; }
+  return run ? run(signal, task) : task();
+}
 
 // Live refresh state tracking for exponential backoff and staleness detection
 type LiveEventState = {
@@ -450,16 +462,18 @@ async function syncLeagueCatalog(
   if (trigger === "automatic" && isDevTestDataActive(db)) {
     return listLeagues(db, sport);
   }
-  for (const league of leagues) {
-    upsertLeague(db, {
-      leagueId: league.leagueId,
-      sport: league.sport,
-      name: league.name,
-      country: league.country,
-      logoUrl: league.logoUrl,
-      enabled: defaultLeagueEnabled(sport, league),
-    });
-  }
+  db.transaction(() => {
+    for (const league of leagues) {
+      upsertLeague(db, {
+        leagueId: league.leagueId,
+        sport: league.sport,
+        name: league.name,
+        country: league.country,
+        logoUrl: league.logoUrl,
+        enabled: defaultLeagueEnabled(sport, league),
+      });
+    }
+  })();
 
   return listLeagues(db, sport);
 }
@@ -468,6 +482,7 @@ async function refreshEnabledLeagueBadges(
   sport: string,
   force: boolean,
   trigger: SportsRefreshTrigger = "manual",
+  context?: SyncContext,
 ): Promise<void> {
   const db = ensureDb();
   const nowSeconds = Math.floor(Date.now() / 1000);
@@ -494,7 +509,9 @@ async function refreshEnabledLeagueBadges(
   await syncLeagueCatalog(sport, true, trigger);
   const enabledLeagues = listEnabledLeagues(db, sport);
   const today = getLocalDateString();
+  context?.setTotal(enabledLeagues.length);
   for (const league of enabledLeagues) {
+    if (context?.signal.aborted) return;
     if (trigger === "automatic" && isDevTestDataActive(db)) {
       return;
     }
@@ -503,6 +520,7 @@ async function refreshEnabledLeagueBadges(
       continue;
     }
 
+    try {
     await prefetchLeagueTeamBadges(db, league.name, trigger);
     const cachedLeagueEvents = readTodayEvents(db, league.sport, today).filter(
       (event) => event.leagueId === league.leagueId,
@@ -515,17 +533,25 @@ async function refreshEnabledLeagueBadges(
         league.name,
       );
     }
+    if (context?.signal.aborted) return;
     if (trigger === "automatic" && isDevTestDataActive(db)) {
       return;
     }
     upsertBadgeCacheMeta(db, league.sport, league.leagueId, nowSeconds);
+    context?.unitDone();
+    } catch (error) {
+      if (context?.signal.aborted) return;
+      context?.unitDone(false);
+      throw error;
+    }
   }
 }
 
-async function refreshSportsBadgesInternal(
+async function refreshSportsBadgesWork(
   sport: string,
   force: boolean,
   trigger: SportsRefreshTrigger = "manual",
+  context?: SyncContext,
 ): Promise<void> {
   const promiseKey = `${trigger}:${sport}`;
   const existing = badgeRefreshPromises.get(promiseKey);
@@ -533,7 +559,7 @@ async function refreshSportsBadgesInternal(
     return existing;
   }
 
-  const task = refreshEnabledLeagueBadges(sport, force, trigger)
+  const task = withSportsSignal(context?.signal, () => refreshEnabledLeagueBadges(sport, force, trigger, context))
     .then(() => {
       emitSportsUpdated({ sport, ok: true, error: null });
     })
@@ -542,7 +568,7 @@ async function refreshSportsBadgesInternal(
         error instanceof Error
           ? error.message
           : "Failed to refresh sports badges.";
-      emitSportsUpdated({ sport, ok: false, error: message });
+      if (!context?.signal.aborted) emitSportsUpdated({ sport, ok: false, error: message });
       throw error;
     })
     .finally(() => {
@@ -551,6 +577,20 @@ async function refreshSportsBadgesInternal(
 
   badgeRefreshPromises.set(promiseKey, task);
   return task;
+}
+
+function refreshSportsBadgesInternal(
+  sport: string,
+  force: boolean,
+  trigger: SportsRefreshTrigger = "manual",
+): Promise<SyncOutcome<void>> {
+  if (!isSupportedSport(sport)) {
+    return refreshSportsBadgesWork(sport, force, trigger).then(() => ({ status: "completed", value: undefined, progress: { total: 0, completed: 0 } }));
+  }
+  if (trigger === "automatic" && dbRef && isDevTestDataActive(dbRef)) {
+    return Promise.resolve({ status: "completed", value: undefined, progress: { total: 0, completed: 0 } });
+  }
+  return syncRegistry.runSync(`sports-badges:${sport}` as SyncKey, trigger === "automatic" ? "scheduled" : "manual", (context) => refreshSportsBadgesWork(sport, force, trigger, context));
 }
 
 async function ensureLeagueCatalogLoaded(
@@ -927,6 +967,7 @@ async function doRefreshSport(
   sport: string,
   force: boolean,
   trigger: SportsRefreshTrigger,
+  context?: SyncContext,
 ): Promise<void> {
   const db = ensureDb();
   if (trigger === "automatic" && isDevTestDataActive(db)) {
@@ -939,16 +980,21 @@ async function doRefreshSport(
   }
 
   await syncLeagueCatalog(sport, false, trigger);
+  if (context?.signal.aborted) return;
   if (trigger === "automatic" && isDevTestDataActive(db)) {
     return;
   }
   await refreshEnabledLeagueBadges(sport, false, trigger);
+  if (context?.signal.aborted) return;
 
   const enabledLeagues = listEnabledLeagues(db, sport);
+  const trackedTeams = listTrackedTeams(db, sport);
+  context?.setTotal(enabledLeagues.length + trackedTeams.length);
   const fetchDates = getAdjacentLocalDateKeys(fetchDate);
   let successfulLeagues = 0;
   const failedLeagues: string[] = [];
   for (const league of enabledLeagues) {
+    if (context?.signal.aborted) return;
     if (trigger === "automatic" && isDevTestDataActive(db)) {
       return;
     }
@@ -961,6 +1007,7 @@ async function doRefreshSport(
           league.sport,
           league.name,
         );
+        if (context?.signal.aborted) return;
         for (const event of eventsForDate) eventsById.set(event.eventId, event);
       }
 
@@ -983,8 +1030,11 @@ async function doRefreshSport(
         () => trigger !== "automatic" || !isDevTestDataActive(db),
       );
       successfulLeagues += 1;
+      context?.unitDone();
     } catch (error) {
+      if (context?.signal.aborted) return;
       failedLeagues.push(league.name);
+      context?.unitDone(false);
       console.warn(
         `[Sports] League refresh failed for ${league.name}; retaining cached events:`,
         error,
@@ -992,12 +1042,12 @@ async function doRefreshSport(
     }
   }
 
-  if (enabledLeagues.length > 0 && successfulLeagues === 0) {
+  if (!context?.signal.aborted && enabledLeagues.length > 0 && successfulLeagues === 0) {
     throw new Error(
       `Sports refresh failed for all enabled ${sport} leagues: ${failedLeagues.join(", ")}`,
     );
   }
-  if (failedLeagues.length > 0) {
+  if (!context?.signal.aborted && failedLeagues.length > 0) {
     emitSportsFetchWarning({
       sport,
       message: `Some ${sport} league data could not be refreshed (${failedLeagues.join(", ")}); cached results were kept.`,
@@ -1006,49 +1056,47 @@ async function doRefreshSport(
     });
   }
 
-  const trackedTeams = listTrackedTeams(db, sport);
   for (const team of trackedTeams) {
+    if (context?.signal.aborted) return;
     if (trigger === "automatic" && isDevTestDataActive(db)) {
       return;
     }
-    await refreshTrackedTeam(team, fetchDate, trigger);
+    try {
+      await refreshTrackedTeam(team, fetchDate, trigger);
+      if (context?.signal.aborted) return;
+      context?.unitDone();
+    } catch (error) {
+      if (context?.signal.aborted) return;
+      context?.unitDone(false);
+      throw error;
+    }
   }
 
   if (trigger === "automatic" && isDevTestDataActive(db)) {
     return;
   }
+  if (context?.signal.aborted) return;
   if (failedLeagues.length === 0)
     upsertCacheMeta(db, sport, fetchDate, Math.floor(Date.now() / 1000));
   scheduleLiveRefreshIfNeeded(sport);
 }
 
-async function refreshSportInternal(
+async function refreshSportWork(
   sport: string,
   force: boolean,
   trigger: SportsRefreshTrigger = "manual",
+  context?: SyncContext,
 ): Promise<void> {
   if (trigger === "automatic" && dbRef && isDevTestDataActive(dbRef)) {
     return;
   }
   const promiseKey = sport;
-  const existing = refreshPromises.get(promiseKey);
-  if (existing) {
-    if (!force || existing.force) return existing.promise;
-    const queued = queuedForcedRefreshes.get(sport);
-    if (queued) return queued;
-    const forcedTask = existing.promise
-      .catch(() => undefined)
-      .then(() => refreshSportInternal(sport, true, trigger))
-      .finally(() => queuedForcedRefreshes.delete(sport));
-    queuedForcedRefreshes.set(sport, forcedTask);
-    return forcedTask;
-  }
 
   const liveTask = liveRefreshPromises.get(sport);
-  const refreshTask = liveTask
-    ? liveTask.then(() => doRefreshSport(sport, force, trigger))
-    : doRefreshSport(sport, force, trigger);
-  const task = refreshTask
+  const task = withSportsSignal(context?.signal, async () => {
+    if (liveTask) await liveTask;
+    await doRefreshSport(sport, force, trigger, context);
+  })
     .then(() => {
       emitSportsUpdated({ sport, ok: true, error: null });
     })
@@ -1057,7 +1105,7 @@ async function refreshSportInternal(
         error instanceof Error
           ? error.message
           : "Failed to refresh sports data.";
-      emitSportsUpdated({ sport, ok: false, error: message });
+      if (!context?.signal.aborted) emitSportsUpdated({ sport, ok: false, error: message });
       throw error;
     })
     .finally(() => {
@@ -1066,6 +1114,49 @@ async function refreshSportInternal(
 
   refreshPromises.set(promiseKey, { promise: task, force });
   return task;
+}
+
+function refreshSportInternal(
+  sport: string,
+  force: boolean,
+  trigger: SportsRefreshTrigger = "manual",
+): Promise<SyncOutcome<void>> {
+  if (trigger === "automatic" && dbRef && isDevTestDataActive(dbRef)) {
+    return Promise.resolve({ status: "completed", value: undefined, progress: { total: 0, completed: 0 } });
+  }
+  if (!isSupportedSport(sport)) {
+    return refreshSportWork(sport, force, trigger).then(() => ({ status: "completed", value: undefined, progress: { total: 0, completed: 0 } }));
+  }
+  const existing = refreshPromises.get(sport);
+  const key = `sports:${sport}` as SyncKey;
+  const activeRun = syncRegistry.getSnapshot().runs.find((run) => run.key === key);
+  if (trigger === "manual" && activeRun?.status === "stopping") {
+    return syncRegistry.runSync(key, "manual", async () => undefined);
+  }
+  if (
+    trigger === "manual" &&
+    activeRun?.status === "running" &&
+    existing &&
+    force &&
+    !existing.force
+  ) {
+    const queued = queuedForcedRefreshes.get(sport);
+    if (queued) return queued;
+    const predecessor = activeRefreshOutcomes.get(sport);
+    const forcedTask = (predecessor ?? existing.promise.then(() => ({ status: "completed", value: undefined, progress: { total: 0, completed: 0 } }) as SyncOutcome<void>))
+      .catch(() => null)
+      .then((outcome) => outcome?.status === "cancelled" ? outcome : refreshSportInternal(sport, true, trigger))
+      .finally(() => queuedForcedRefreshes.delete(sport));
+    queuedForcedRefreshes.set(sport, forcedTask);
+    return forcedTask;
+  }
+  const outcomePromise = syncRegistry.runSync(key, trigger === "automatic" ? "scheduled" : "manual", (context) => refreshSportWork(sport, force, trigger, context));
+  activeRefreshOutcomes.set(sport, outcomePromise);
+  const clearOutcome = () => {
+    if (activeRefreshOutcomes.get(sport) === outcomePromise) activeRefreshOutcomes.delete(sport);
+  };
+  void outcomePromise.then(clearOutcome, clearOutcome);
+  return outcomePromise;
 }
 
 export function getSportsTodayEvents(sport: string): SportEvent[] {
@@ -1321,7 +1412,11 @@ export async function addSportsLeague(
     throw new Error("Failed to enable sports league.");
   }
 
-  void refreshSportInternal(sport, true).catch(() => {});
+  try {
+    void refreshSportInternal(sport, true, "automatic").catch(() => {});
+  } catch {
+    // Enabling a league should succeed even if a sync is already stopping.
+  }
   return updated;
 }
 
@@ -1359,21 +1454,21 @@ export async function searchSportsTeams(
 export async function refreshSportsData(
   sport: string,
   force = true,
-): Promise<void> {
+): Promise<SyncOutcome<void>> {
   if (!isSportsEnabled()) {
     throw new Error("Sports is disabled.");
   }
-  await refreshSportInternal(sport, force, "manual");
+  return refreshSportInternal(sport, force, "manual");
 }
 
 export async function refreshSportsBadges(
   sport: string,
   force = true,
-): Promise<void> {
+): Promise<SyncOutcome<void>> {
   if (!isSportsEnabled()) {
     throw new Error("Sports is disabled.");
   }
-  await refreshSportsBadgesInternal(sport, force, "manual");
+  return refreshSportsBadgesInternal(sport, force, "manual");
 }
 
 export function applySportsEnabled(enabled: boolean): void {

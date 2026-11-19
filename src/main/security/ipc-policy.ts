@@ -9,9 +9,10 @@ export const MAIN_TO_RENDERER_CHANNELS = new Set<string>([
   IPC.SPORTS_FETCH_WARNING, IPC.YOUTUBE_VIDEO_WATCHED_CHANGED, IPC.YOUTUBE_UPDATED,
   IPC.REDDIT_DIGEST_VIEWED_CHANGED, IPC.REDDIT_NTFY_INGEST_COMPLETE, IPC.REDDIT_UPDATED,
   IPC.SCRIPTS_OUTPUT, IPC.SCRIPTS_RUN_COMPLETE, IPC.SCRIPTS_UPDATED, IPC.DEV_TEST_DATA_UPDATED,
+  IPC.SYNC_STATE_CHANGED,
 ]);
 
-const rendererChannelPrefixes = /^(window:(minimize|toggleMaximize|close|getState)|updates:(getStatus|checkForUpdates|installUpdate|getPendingWhatsNew|getCurrentReleaseNotes|acknowledgeWhatsNew|simulateStatus)|weather:|astronomy:|settings:|sports:|youtube:|reddit:|scripts:|themes:|devTestData:|shell:|dialog:)/;
+const rendererChannelPrefixes = /^(window:(minimize|toggleMaximize|close|getState)|updates:(getStatus|checkForUpdates|installUpdate|getPendingWhatsNew|getCurrentReleaseNotes|acknowledgeWhatsNew|simulateStatus)|weather:|astronomy:|settings:|sports:|youtube:|reddit:|scripts:|sync:|themes:|devTestData:|shell:|dialog:)/;
 // Test-only channel: only exposed when the app was launched by the Electron harness
 // (the main process additionally requires an unpackaged build before registering a handler).
 const harnessOnlyRendererChannels = new Set<string>([IPC.UPDATES_SIMULATE_STATUS]);

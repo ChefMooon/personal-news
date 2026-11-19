@@ -23,13 +23,18 @@ import {
   upsertAstronomySnapshot,
 } from "./cache";
 import { calculateGroupsForLocation } from "./calculator";
+import {
+  cancelFields,
+  syncRegistry,
+  type SyncContext,
+} from "../../sync/registry";
 
 const ASTRONOMY_SETTINGS_KEY = "astronomy_settings_json";
 
 let dbRef: Database.Database | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
 let shuttingDown = false;
-const inFlight = new Map<string, Promise<void>>();
+const inFlight = new Map<string, Promise<boolean>>();
 type AstronomyRefreshTrigger = "automatic" | "manual";
 
 function ensureDb(): Database.Database {
@@ -95,19 +100,19 @@ async function refreshLocationInternal(
   locationId: string,
   weatherTimestamp?: number,
   trigger: AstronomyRefreshTrigger = "manual",
-): Promise<void> {
+): Promise<boolean> {
   if (shuttingDown) {
-    return;
+    return false;
   }
   const db = ensureDb();
   if (trigger === "automatic" && isDevTestDataActive(db)) {
-    return;
+    return false;
   }
   const location = listWeatherLocations().find(
     (candidate) => candidate.id === locationId,
   );
   if (!location) {
-    return;
+    return false;
   }
 
   const forTimestamp =
@@ -131,17 +136,19 @@ async function refreshLocationInternal(
   try {
     const groups = calculateGroupsForLocation(location, forTimestamp);
     if (trigger === "automatic" && isDevTestDataActive(db)) {
-      return;
+      return false;
     }
     upsertAstronomySnapshot(db, locationId, forTimestamp, forTimestamp, groups);
     emitAstronomyUpdated([locationId]);
+    return true;
   } catch (error) {
     console.error(`[Astronomy] Calculation failed for ${locationId}:`, error);
     if (trigger === "automatic" && isDevTestDataActive(db)) {
-      return;
+      return false;
     }
     // Leave prior data intact; only mark stale.
     markStale(db, locationId);
+    return false;
   }
 }
 
@@ -150,6 +157,7 @@ export async function triggerAstronomyRefresh(
   locationId?: string,
   weatherTimestamp?: number,
   trigger: AstronomyRefreshTrigger = "manual",
+  parent?: SyncContext,
 ): Promise<AstronomyRefreshResult> {
   if (!isAstronomyEnabled()) {
     return { ok: false, error: "Astronomy is disabled.", refreshedCount: 0 };
@@ -164,37 +172,73 @@ export async function triggerAstronomyRefresh(
   if (locationId && targets.length === 0) {
     return { ok: false, error: "Location not found.", refreshedCount: 0 };
   }
+  if (!parent && trigger === "automatic" && isDevTestDataActive(db)) {
+    return { ok: true, error: null, refreshedCount: 0 };
+  }
 
-  let refreshedCount = 0;
-  const pending: Array<Promise<void>> = [];
-  for (const target of targets) {
-    const flightKey = `${trigger}:${target.id}`;
-    const existing = inFlight.get(flightKey);
-    if (existing) {
-      pending.push(existing);
-      continue;
+  const refresh = async (
+    context: SyncContext,
+    trackProgress: boolean,
+  ): Promise<AstronomyRefreshResult> => {
+    let refreshedCount = 0;
+    if (trackProgress) context.setTotal(targets.length);
+    for (let index = 0; index < targets.length; index += 1) {
+      if (index > 0) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+      if (context.signal.aborted) break;
+      const target = targets[index];
+      const flightKey = `${trigger}:${target.id}`;
+      let task = inFlight.get(flightKey);
+      if (!task) {
+        task = refreshLocationInternal(
+          target.id,
+          weatherTimestamp,
+          trigger,
+        ).finally(() => { inFlight.delete(flightKey); });
+        inFlight.set(flightKey, task);
+      }
+      let committed: boolean;
+      try {
+        committed = await task;
+      } catch (error) {
+        console.error(`[Astronomy] Refresh failed for ${target.id}:`, error);
+        if (context.signal.aborted) {
+          return {
+            ok: true,
+            error: null,
+            refreshedCount,
+            cancelled: true,
+            progress: context.progress,
+          };
+        }
+        if (trackProgress) context.unitDone(false);
+        return { ok: false, error: String(error), refreshedCount };
+      }
+      if (trackProgress) context.unitDone(committed);
+      if (committed) refreshedCount += 1;
     }
-    const task = refreshLocationInternal(
-      target.id,
-      weatherTimestamp,
-      trigger,
-    ).finally(() => {
-      inFlight.delete(flightKey);
-    });
-    inFlight.set(flightKey, task);
-    pending.push(task);
-    refreshedCount += 1;
-  }
 
-  try {
-    await Promise.all(pending);
-  } catch (error) {
-    console.error("[Astronomy] Refresh batch failed:", error);
-    return { ok: false, error: String(error), refreshedCount };
-  }
+    void getLastCalculatedAt(db);
+    return {
+      ok: true,
+      error: null,
+      refreshedCount,
+      ...(context.signal.aborted
+        ? { cancelled: true, progress: context.progress }
+        : {}),
+    };
+  };
 
-  void getLastCalculatedAt(db);
-  return { ok: true, error: null, refreshedCount };
+  if (parent) return refresh(parent, false);
+  const outcome = await syncRegistry.runSync(
+    "astronomy",
+    trigger === "automatic" ? "scheduled" : "manual",
+    (context) => refresh(context, true),
+  );
+  if (outcome.status === "skipped") return { ok: true, error: null, refreshedCount: 0 };
+  const value = outcome.value;
+  return { ok: value?.ok ?? true, error: value?.error ?? null, refreshedCount: value?.refreshedCount ?? 0, ...cancelFields(outcome) };
 }
 
 export function getAstronomySnapshot(locationId: string) {

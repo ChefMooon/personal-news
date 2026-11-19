@@ -10,6 +10,7 @@ import type {
   TrackedTeam,
 } from "../../../shared/ipc-types";
 import { IPC } from "../../../shared/ipc-types";
+import { cancelFields } from "../../sync/registry";
 import { resolveSportsRadioStream, searchSportsRadioStations } from "./radio";
 import {
   addSportsLeague,
@@ -189,10 +190,10 @@ export function registerSportsIpcHandlers(
 
   ipcMain.handle(
     IPC.SPORTS_REFRESH,
-    async (_event, args: { sport: string }): Promise<IpcMutationResult> => {
+    async (_event, args: { sport: string }): Promise<IpcMutationResult & import("../../../shared/sync").SyncCancelFields> => {
       try {
-        await refreshSportsData(args.sport, true);
-        return { ok: true, error: null };
+        const outcome = await refreshSportsData(args.sport, true);
+        return { ok: true, error: null, ...cancelFields(outcome) };
       } catch (error) {
         return {
           ok: false,
@@ -207,10 +208,10 @@ export function registerSportsIpcHandlers(
 
   ipcMain.handle(
     IPC.SPORTS_REFRESH_BADGES,
-    async (_event, args: { sport: string }): Promise<IpcMutationResult> => {
+    async (_event, args: { sport: string }): Promise<IpcMutationResult & import("../../../shared/sync").SyncCancelFields> => {
       try {
-        await refreshSportsBadges(args.sport, true);
-        return { ok: true, error: null };
+        const outcome = await refreshSportsBadges(args.sport, true);
+        return { ok: true, error: null, ...cancelFields(outcome) };
       } catch (error) {
         return {
           ok: false,

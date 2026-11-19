@@ -6,8 +6,12 @@ import {
   type MediaType,
   type YtChannel,
   type YtVideo,
+  type IpcMutationResult,
 } from "../../../shared/ipc-types";
 import { Button } from "../components/ui/button";
+import { SyncButton } from "../components/ui/sync-button";
+import { useSyncButton } from "../hooks/useSyncState";
+import { formatStoppedNote, type SyncCancelFields } from "../../../shared/sync";
 import { Input } from "../components/ui/input";
 import {
   Select,
@@ -23,7 +27,7 @@ import { useYouTubeEnabled } from "../contexts/YouTubeEnabledContext";
 import { StreamPanel } from "../modules/youtube/StreamPanel";
 import { VideoCard } from "../modules/youtube/VideoCard";
 import { VideoCarousel } from "../modules/youtube/VideoCarousel";
-import { CheckCheck, RefreshCw, Search, Youtube } from "lucide-react";
+import { CheckCheck, Search, Youtube } from "lucide-react";
 import {
   getYouTubeLifecycleSortTime,
   inferMediaType,
@@ -310,7 +314,6 @@ function YouTubePageContent(): React.ReactElement {
   const [densityByMode, setDensityByMode] = useState<DensityByMode>(
     DEFAULT_DENSITY_BY_MODE,
   );
-  const [syncing, setSyncing] = useState(false);
 
   const {
     videos,
@@ -488,18 +491,25 @@ function YouTubePageContent(): React.ReactElement {
     setDensityByMode((prev) => ({ ...prev, [viewMode]: nextDensity }));
   };
 
-  const handleSync = async (): Promise<void> => {
-    setSyncing(true);
-    try {
-      await window.api.invoke(IPC.YOUTUBE_POLL_NOW);
-      await refetch();
-      toast.success("YouTube sync complete.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "YouTube sync failed.");
-    } finally {
-      setSyncing(false);
-    }
-  };
+  const syncButton = useSyncButton({
+    keys: ["youtube"],
+    start: () => window.api.invoke(IPC.YOUTUBE_POLL_NOW) as Promise<IpcMutationResult & SyncCancelFields>,
+    onSettled: async (result) => {
+      try {
+        if (result.cancelled) {
+          await refetch();
+          toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
+        } else if (!result.ok) {
+          toast.error(result.error ?? "YouTube sync failed.");
+        } else {
+          await refetch();
+          toast.success("YouTube sync complete.");
+        }
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "YouTube sync failed.");
+      }
+    },
+  });
 
   return (
     <div className="flex h-full flex-col px-6 py-4">
@@ -540,17 +550,14 @@ function YouTubePageContent(): React.ReactElement {
               Grouped
             </Button>
           </div>
-          <Button
-            variant="outline"
+          <SyncButton
+            status={syncButton.status}
+            onClick={() => void syncButton.onClick()}
+            variant="button"
+            buttonVariant="outline"
             size="sm"
-            onClick={() => void handleSync()}
-            disabled={syncing}
-          >
-            <RefreshCw
-              className={`mr-1 h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
-            />
-            Sync
-          </Button>
+            idleLabel="Sync"
+          />
         </div>
       </div>
 

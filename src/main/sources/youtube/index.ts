@@ -18,6 +18,7 @@ import {
   notifyYoutubeLiveStart,
 } from "../../notifications/notification-service";
 import { fetchBoundedText } from "../../security/network";
+import { syncRegistry, type SyncOutcome, type SyncContext } from "../../sync/registry";
 
 let activePollIntervalMinutes = 15;
 let dbRef: Database.Database | null = null;
@@ -385,6 +386,8 @@ async function refreshChannelThumbnailsFromApi(
   apiKey: string,
   channels: Array<{ channel_id: string; thumbnail_url: string | null }>,
   trigger: YouTubePollTrigger,
+  signal: AbortSignal,
+  context: SyncContext,
 ): Promise<ChannelThumbnailRefreshStats> {
   const candidateIds = channels
     .filter((channel) => needsChannelThumbnailRefresh(channel.thumbnail_url))
@@ -408,6 +411,7 @@ async function refreshChannelThumbnailsFromApi(
   );
 
   for (const ids of channelIdBatches) {
+    if (signal.aborted) break;
     if (trigger === "automatic" && isDevTestDataActive(database)) {
       break;
     }
@@ -427,17 +431,23 @@ async function refreshChannelThumbnailsFromApi(
           timeoutMs: 12_000,
           maxBytes: 2_000_000,
           maxRedirects: 3,
+          signal,
           validateRedirect: (_from, to) =>
             to.protocol === "https:" && to.hostname === "www.googleapis.com",
         },
       ));
     } catch {
+      if (signal.aborted) break;
       stats.failedBatches += 1;
+      context.unitDone(false);
       continue;
     }
 
+    if (signal.aborted) break;
+
     if (!response.ok) {
       stats.failedBatches += 1;
+      context.unitDone(false);
       continue;
     }
 
@@ -446,6 +456,7 @@ async function refreshChannelThumbnailsFromApi(
       parsedBody = JSON.parse(text) as unknown;
     } catch {
       stats.failedBatches += 1;
+      context.unitDone(false);
       continue;
     }
 
@@ -483,6 +494,7 @@ async function refreshChannelThumbnailsFromApi(
     );
 
     stats.updatedCount += applyBatchUpdates(items);
+    context.unitDone();
   }
 
   return stats;
@@ -650,13 +662,17 @@ function saveDebugSnapshot(item: Record<string, unknown>): void {
 async function fetchRssCandidatesForChannel(channel: {
   channel_id: string;
   name: string;
-}): Promise<{ candidates: RssCandidate[]; error: string | null }> {
+}, signal: AbortSignal): Promise<{
+  candidates: RssCandidate[];
+  error: string | null;
+}> {
   const feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channel.channel_id)}`;
   try {
     const { response, text: xml } = await fetchBoundedText(feedUrl, {
       timeoutMs: 10_000,
       maxBytes: 512_000,
       maxRedirects: 3,
+      signal,
       validateRedirect: (_from, to) => /(^|\.)youtube\.com$/i.test(to.hostname),
     });
     if (!response.ok) {
@@ -665,6 +681,7 @@ async function fetchRssCandidatesForChannel(channel: {
     const candidates = parseRssCandidates(xml, channel.channel_id, feedUrl);
     return { candidates, error: null };
   } catch (error) {
+    if (signal.aborted) return { candidates: [], error: null };
     return {
       candidates: [],
       error: error instanceof Error ? error.message : "RSS fetch failed.",
@@ -674,20 +691,31 @@ async function fetchRssCandidatesForChannel(channel: {
 
 async function pollAllEnabledChannels(
   trigger: YouTubePollTrigger,
-): Promise<void> {
+): Promise<SyncOutcome<void>> {
+  const idleOutcome: SyncOutcome<void> = { status: "completed", value: undefined, progress: { total: 0, completed: 0 } };
   if (!dbRef) {
-    return;
+    return idleOutcome;
   }
   if (!isFeatureEnabled("youtube")) {
-    return;
+    return idleOutcome;
   }
   if (trigger === "automatic" && isDevTestDataActive(dbRef)) {
-    return;
+    return idleOutcome;
   }
+
+  return syncRegistry.runSync("youtube", trigger === "manual" ? "manual" : "scheduled", (context) => pollEnabledChannelsInner(trigger, context));
+}
+
+async function pollEnabledChannelsInner(
+  trigger: YouTubePollTrigger,
+  context: SyncContext,
+): Promise<void> {
+  const db = dbRef;
+  if (!db) return;
 
   const pollCycleId = generatePollCycleId();
   const startedAt = Math.floor(Date.now() / 1000);
-  const channels = dbRef
+  const channels = db
     .prepare(
       "SELECT channel_id, name, thumbnail_url, notify_new_videos, notify_live_start FROM yt_channels WHERE enabled = 1 ORDER BY sort_order",
     )
@@ -726,10 +754,12 @@ async function pollAllEnabledChannels(
   const channelErrors: Array<{ channelId: string; error: string }> = [];
 
   for (const channel of channels) {
-    if (trigger === "automatic" && isDevTestDataActive(dbRef)) {
+    if (context.signal.aborted) break;
+    if (trigger === "automatic" && isDevTestDataActive(db)) {
       break;
     }
-    const rssResult = await fetchRssCandidatesForChannel(channel);
+    const rssResult = await fetchRssCandidatesForChannel(channel, context.signal);
+    if (context.signal.aborted) break;
     if (rssResult.error) {
       failedChannelIds.push(channel.channel_id);
       channelErrors.push({
@@ -739,6 +769,11 @@ async function pollAllEnabledChannels(
       continue;
     }
     allCandidates.push(...rssResult.candidates);
+  }
+
+  if (context.signal.aborted) {
+    context.setTotal(0);
+    return;
   }
 
   const byVideoId = new Map<string, RssCandidate[]>();
@@ -752,7 +787,7 @@ async function pollAllEnabledChannels(
   }
 
   const incomingIds = Array.from(byVideoId.keys());
-  const trackedLivestreamRows = getTrackedLivestreamRows(dbRef);
+  const trackedLivestreamRows = getTrackedLivestreamRows(db);
   const trackedLivestreamIds = trackedLivestreamRows.map((row) => row.video_id);
   const fallbackChannelIdByVideoId = new Map<string, string>();
 
@@ -762,7 +797,7 @@ async function pollAllEnabledChannels(
 
   let existingIds: Set<string>;
   try {
-    existingIds = getExistingVideoIds(dbRef, incomingIds);
+    existingIds = getExistingVideoIds(db, incomingIds);
   } catch (error) {
     const message = error instanceof Error ? error.message : "DB diff failed.";
     saveDebugSnapshot({
@@ -796,6 +831,15 @@ async function pollAllEnabledChannels(
   );
   const batches = chunkArray(videosToFetch, MAX_BATCH_SIZE);
   const apiKey = getDecryptedYouTubeApiKey();
+  const channelThumbBatches = apiKey
+    ? chunkArray(
+        channels.filter((channel) =>
+          needsChannelThumbnailRefresh(channel.thumbnail_url),
+        ),
+        MAX_BATCH_SIZE,
+      ).length
+    : 0;
+  context.setTotal(channelThumbBatches + batches.length);
   const manualConfirmationEnabled = getManualConfirmationEnabled();
   const channelThumbCandidates = channels.filter((channel) =>
     needsChannelThumbnailRefresh(channel.thumbnail_url),
@@ -812,10 +856,12 @@ async function pollAllEnabledChannels(
     }
   } else {
     const refreshStats = await refreshChannelThumbnailsFromApi(
-      dbRef,
+      db,
       apiKey,
       channels,
       trigger,
+      context.signal,
+      context,
     );
     channelThumbApiRequested = refreshStats.apiRequested;
     channelThumbUpdated = refreshStats.updatedCount;
@@ -823,16 +869,18 @@ async function pollAllEnabledChannels(
     channelThumbSkippedReason = refreshStats.skippedReason;
   }
 
-  await writeDebugArtifact(pollCycleId, "new-video-worklist.json", {
-    pollCycleId,
-    totalChannelsPolled: channels.length,
-    failedChannelIds,
-    candidateVideoCount: allCandidates.length,
-    uniqueIncomingIdCount: incomingIds.length,
-    existingIdCount: existingIds.size,
-    newVideoIds,
-    trackedLivestreamIds,
-  });
+  if (!context.signal.aborted) {
+    await writeDebugArtifact(pollCycleId, "new-video-worklist.json", {
+      pollCycleId,
+      totalChannelsPolled: channels.length,
+      failedChannelIds,
+      candidateVideoCount: allCandidates.length,
+      uniqueIncomingIdCount: incomingIds.length,
+      existingIdCount: existingIds.size,
+      newVideoIds,
+      trackedLivestreamIds,
+    });
+  }
 
   if (!apiKey && newVideoIds.length > 0) {
     saveDebugSnapshot({
@@ -897,7 +945,8 @@ async function pollAllEnabledChannels(
   }> = [];
 
   for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
-    if (trigger === "automatic" && isDevTestDataActive(dbRef)) {
+    if (context.signal.aborted) break;
+    if (trigger === "automatic" && isDevTestDataActive(db)) {
       break;
     }
     const ids = batches[batchIndex];
@@ -923,11 +972,13 @@ async function pollAllEnabledChannels(
       sourceChannelIds,
     };
 
+    if (context.signal.aborted) break;
     const requestPath = await writeDebugArtifact(
       pollCycleId,
       `batch-${String(batchIndex).padStart(3, "0")}-request.json`,
       requestPayload,
     );
+    if (context.signal.aborted) break;
 
     const manualDecision: ManualBatchDecision = manualConfirmationEnabled
       ? getManualBatchDecision()
@@ -953,6 +1004,10 @@ async function pollAllEnabledChannels(
       for (const remaining of batches.slice(batchIndex).flat()) {
         unresolvedIds.add(remaining);
       }
+      context.unitDone(false);
+      for (let skippedIndex = batchIndex + 1; skippedIndex < batches.length; skippedIndex += 1) {
+        context.unitDone(false);
+      }
       break;
     }
 
@@ -972,6 +1027,7 @@ async function pollAllEnabledChannels(
       for (const id of ids) {
         unresolvedIds.add(id);
       }
+      context.unitDone(false);
       continue;
     }
 
@@ -989,11 +1045,13 @@ async function pollAllEnabledChannels(
           timeoutMs: 12_000,
           maxBytes: 2_000_000,
           maxRedirects: 3,
+          signal: context.signal,
           validateRedirect: (_from, to) =>
             to.protocol === "https:" && to.hostname === "www.googleapis.com",
         },
       ));
     } catch (error) {
+      if (context.signal.aborted) break;
       const errorMessage =
         error instanceof Error
           ? error.message
@@ -1026,6 +1084,7 @@ async function pollAllEnabledChannels(
       for (const id of ids) {
         unresolvedIds.add(id);
       }
+      context.unitDone(false);
       continue;
     }
 
@@ -1036,11 +1095,13 @@ async function pollAllEnabledChannels(
       parsedBody = { rawBody };
     }
 
+    if (context.signal.aborted) break;
     const responsePath = await writeDebugArtifact(
       pollCycleId,
       `batch-${String(batchIndex).padStart(3, "0")}-response.raw.json`,
       parsedBody,
     );
+    if (context.signal.aborted) break;
 
     if (!response.ok) {
       const errorMessage = `YouTube API call failed with status ${response.status}`;
@@ -1081,9 +1142,14 @@ async function pollAllEnabledChannels(
         for (const remaining of batches.slice(batchIndex + 1).flat()) {
           unresolvedIds.add(remaining);
         }
+        context.unitDone(false);
+        for (let skippedIndex = batchIndex + 1; skippedIndex < batches.length; skippedIndex += 1) {
+          context.unitDone(false);
+        }
         break;
       }
 
+      context.unitDone(false);
       continue;
     }
 
@@ -1119,11 +1185,13 @@ async function pollAllEnabledChannels(
       }
     }
 
+    if (context.signal.aborted) break;
     const normalizedPreviewPath = await writeDebugArtifact(
       pollCycleId,
       `batch-${String(batchIndex).padStart(3, "0")}-normalized.preview.json`,
       normalizedBatch,
     );
+    if (context.signal.aborted) break;
 
     if (normalizationErrors.length > 0) {
       enqueueRetryBatch(dbRef!, {
@@ -1169,13 +1237,14 @@ async function pollAllEnabledChannels(
     }
 
     if (normalizedBatch.length === 0) {
+      context.unitDone(false);
       continue;
     }
 
     normalizedPreviewEntries.push(...normalizedBatch);
 
-    const ingestTx = dbRef.transaction(() => {
-      if (trigger === "automatic" && isDevTestDataActive(dbRef!)) {
+    const ingestTx = db.transaction(() => {
+      if (trigger === "automatic" && isDevTestDataActive(db)) {
         return {
           batchInserted: 0,
           batchUpdated: 0,
@@ -1183,7 +1252,7 @@ async function pollAllEnabledChannels(
           liveStartEntries: [],
         };
       }
-      const existsStmt = dbRef!.prepare(
+      const existsStmt = db.prepare(
         `SELECT
            video_id,
            channel_id,
@@ -1195,7 +1264,7 @@ async function pollAllEnabledChannels(
          FROM yt_videos
          WHERE video_id = ?`,
       );
-      const upsertStmt = dbRef!.prepare(
+      const upsertStmt = db.prepare(
         `INSERT INTO yt_videos (
           video_id,
           channel_id,
@@ -1336,6 +1405,7 @@ async function pollAllEnabledChannels(
     });
 
     const ingestResult = ingestTx();
+    context.unitDone(normalizationErrors.length === 0);
     insertedCount += ingestResult.batchInserted;
     updatedCount += ingestResult.batchUpdated;
     allNewVideoEntries.push(...ingestResult.newVideoEntries);
@@ -1386,7 +1456,8 @@ async function pollAllEnabledChannels(
     rawFeedXml: null,
     startedAt,
     finishedAt,
-    status: errorMessageParts.length > 0 ? "error" : "ok",
+    status:
+      context.signal.aborted || errorMessageParts.length === 0 ? "ok" : "error",
     fetchedEntries: allCandidates.length,
     insertedCount,
     updatedCount,
@@ -1409,6 +1480,7 @@ async function pollAllEnabledChannels(
     skippedRemainingBatches,
     unresolvedIds: Array.from(unresolvedIds),
     batchDebug,
+    cancelled: context.signal.aborted,
   });
 
   if (insertedCount > 0 || updatedCount > 0 || channelThumbUpdated > 0) {
@@ -1478,11 +1550,11 @@ export function applyYouTubePollInterval(minutes: number): void {
   startPollScheduler();
 }
 
-export async function triggerYouTubePollNow(): Promise<void> {
+export async function triggerYouTubePollNow(): Promise<SyncOutcome<void>> {
   if (!isFeatureEnabled("youtube")) {
     throw new Error("YouTube is disabled.");
   }
-  await pollAllEnabledChannels("manual");
+  return pollAllEnabledChannels("manual");
 }
 
 export function applyYouTubeEnabled(enabled: boolean): void {

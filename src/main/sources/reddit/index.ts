@@ -9,11 +9,11 @@ import { isDevTestDataActive } from "../../dev-test-data";
 import { isFeatureEnabled } from "../../features/feature-state";
 import { pollNtfy } from "./ntfy";
 import { notifySavedPostsSync } from "../../notifications/notification-service";
+import { cancelFields, syncRegistry, type SyncContext } from "../../sync/registry";
 
 const DEFAULT_NTFY_POLL_INTERVAL_MINUTES = 60;
 
 let dbRef: Database.Database | null = null;
-let pollingInProgress = false;
 let activePollIntervalMinutes = DEFAULT_NTFY_POLL_INTERVAL_MINUTES;
 let pollTask: ScheduledTask | null = null;
 
@@ -37,6 +37,8 @@ export async function triggerNtfyPoll(): Promise<{
   postsIngested: number;
   messagesReceived: number;
   linkOnlyCount: number;
+  cancelled?: boolean;
+  progress?: import("../../../shared/sync").SyncProgress;
 }> {
   if (!isFeatureEnabled("saved_posts")) {
     throw new Error("Saved Posts is disabled.");
@@ -100,7 +102,18 @@ function loadConfiguredPollInterval(): void {
 async function runNtfyPoll(options: {
   throwOnError: boolean;
   trigger: "automatic" | "manual";
-}): Promise<{ postsIngested: number; messagesReceived: number; linkOnlyCount: number }> {
+}): Promise<{ postsIngested: number; messagesReceived: number; linkOnlyCount: number; cancelled?: boolean; progress?: import("../../../shared/sync").SyncProgress }> {
+  if (options.trigger === "automatic" && dbRef && isDevTestDataActive(dbRef)) {
+    return { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 };
+  }
+  const outcome = await syncRegistry.runSync("saved_posts", options.trigger === "automatic" ? "scheduled" : "manual", (context) => runNtfyPollInner(options, context));
+  return { ...(outcome.status === "completed" || outcome.status === "cancelled" ? outcome.value ?? { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 } : { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 }), ...cancelFields(outcome) };
+}
+
+async function runNtfyPollInner(options: {
+  throwOnError: boolean;
+  trigger: "automatic" | "manual";
+}, context: SyncContext): Promise<{ postsIngested: number; messagesReceived: number; linkOnlyCount: number }> {
   if (
     options.trigger === "automatic" &&
     !isFeatureEnabled("saved_posts")
@@ -110,17 +123,12 @@ async function runNtfyPoll(options: {
   if (!dbRef) {
     throw new Error("Reddit module not initialized");
   }
-  if (pollingInProgress) {
-    return { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 };
-  }
-
-  pollingInProgress = true;
   try {
     if (options.trigger === "automatic" && isDevTestDataActive(dbRef)) {
       return { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 };
     }
-    const result = await pollNtfy(dbRef, options.trigger);
-    const summary = getSetting("ntfy_last_sync_summary");
+    const result = await pollNtfy(dbRef, options.trigger, context);
+    const summary = context.signal.aborted ? null : getSetting("ntfy_last_sync_summary");
     const parsedSummary = summary
       ? (JSON.parse(summary) as NtfyIngestCompleteEvent["summary"])
       : null;
@@ -135,8 +143,6 @@ async function runNtfyPoll(options: {
       throw error;
     }
     return { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 };
-  } finally {
-    pollingInProgress = false;
   }
 }
 

@@ -14,6 +14,9 @@ import { getLocalDateKey } from "../../../../shared/sports-event-utils";
 import { getLeagueKey } from "./league-display";
 import { resolveTrackedTeamSide } from "./side-resolution";
 import { getEligibleTodayGames } from "./sports-game-selection";
+import type { SupportedSport } from "../../../../shared/sports";
+import { useSyncButton } from "../../hooks/useSyncState";
+import { formatStoppedNote, sportsKey, type SyncProgress } from "../../../../shared/sync";
 
 function dedupeEvents(events: SportEvent[]): SportEvent[] {
   const seen = new Set<string>();
@@ -64,7 +67,6 @@ export function useSportsWidgetData(selectedSports: string[]) {
     Record<string, SportTeamEvents>
   >({});
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setRefreshError] = useState<string | null>(null);
   const [sportErrors, setSportErrors] = useState<Record<string, string>>({});
   const refreshError =
@@ -234,34 +236,53 @@ export function useSportsWidgetData(selectedSports: string[]) {
     [compactEvents, localToday],
   );
 
-  const refreshNow = useCallback(async (): Promise<void> => {
-    setRefreshing(true);
+  const startRefresh = useCallback(async () => {
     try {
       const results = (await Promise.all(
         selectedSports.map((sport) =>
           window.api.invoke(IPC.SPORTS_REFRESH, { sport }),
         ),
-      )) as IpcMutationResult[];
+      )) as (IpcMutationResult & { cancelled?: boolean; progress?: SyncProgress })[];
+      const cancelledResults = results.filter((result) => result.cancelled);
+      if (cancelledResults.length > 0) {
+        const progress = cancelledResults.reduce<SyncProgress>((total, result) => ({
+          completed: total.completed + (result.progress?.completed ?? 0),
+          total: total.total + (result.progress?.total ?? 0),
+        }), { completed: 0, total: 0 });
+        toast.info(formatStoppedNote(progress));
+        setRefreshError(null);
+        await loadData({ preserveContent: true });
+        return { cancelled: true, ok: true, error: null };
+      }
       const failed = results.find((result) => !result.ok);
       if (failed) {
         const message = failed.error ?? "Failed to refresh Sports data.";
         setRefreshError(message);
         toast.error(message);
-        return;
+        return failed;
       }
       const loaded = await loadData({ preserveContent: true });
-      if (!loaded) return;
+      if (!loaded) return { ok: true, error: null };
       setRefreshError(null);
       toast.success("Sports data refresh complete.");
+      return { ok: true, error: null };
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to refresh Sports data.";
+      const message = err instanceof Error ? err.message : "Failed to refresh Sports data.";
       setRefreshError(message);
       toast.error(message);
-    } finally {
-      setRefreshing(false);
+      return { ok: false, error: message };
     }
   }, [loadData, selectedSports]);
+
+  const { status, onClick: onSyncClick } = useSyncButton({
+    keys: selectedSports.map((sport) => sportsKey(sport as SupportedSport)),
+    start: startRefresh,
+  });
+  const refreshNow = useCallback(async (): Promise<void> => {
+    await startRefresh();
+  }, [startRefresh]);
+
+  const refreshing = status !== "idle";
 
   return {
     todayEvents,
@@ -270,6 +291,8 @@ export function useSportsWidgetData(selectedSports: string[]) {
     teamEventsById,
     loading,
     refreshing,
+    syncStatus: status,
+    onSyncClick,
     refreshError,
     setRefreshError,
     refreshNow,

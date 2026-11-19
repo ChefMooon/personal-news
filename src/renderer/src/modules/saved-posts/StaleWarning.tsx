@@ -1,6 +1,8 @@
 import React from "react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { SyncButton } from "../../components/ui/sync-button";
+import type { SyncStatus } from "../../hooks/useSyncState";
 import { RelativeTime } from "../../components/RelativeTime";
 import type { NtfySyncSummary } from "../../../../shared/ipc-types";
 
@@ -11,7 +13,7 @@ interface StaleWarningProps {
   onDismiss: () => void;
   onSyncNow: () => Promise<void>;
   onOpenDetails?: () => void;
-  loading?: boolean;
+  syncStatus: SyncStatus;
 }
 
 export function StaleWarning({
@@ -21,7 +23,7 @@ export function StaleWarning({
   onDismiss,
   onSyncNow,
   onOpenDetails,
-  loading,
+  syncStatus,
 }: StaleWarningProps): React.ReactElement | null {
   const hasFailures = Boolean(summary?.hasFailures);
   const duplicateCount = summary?.duplicateCount ?? 0;
@@ -70,20 +72,17 @@ export function StaleWarning({
         )}
       </div>
       <div className="flex gap-2 shrink-0">
-        <Button
+        <SyncButton
           size="sm"
-          variant="outline"
+          variant="button"
+          buttonVariant="outline"
+          idleLabel="Sync Now"
+          status={syncStatus}
           onClick={(event) => {
             event.stopPropagation();
             void onSyncNow();
           }}
-          disabled={loading}
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 mr-1 ${loading ? "animate-spin" : ""}`}
-          />
-          Sync Now
-        </Button>
+        />
         <Button
           size="sm"
           variant="ghost"

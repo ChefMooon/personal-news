@@ -8,6 +8,9 @@ export function installRendererBrowserApi(fixtures) {
   const calls = [];
   const apiErrors = [];
   const listeners = new Map();
+  let syncSeq = 0;
+  let syncRuns = [];
+  const heldSyncs = [];
   let eventDetailsHandler = null;
   const settings = {
     weather_enabled: "true",
@@ -94,6 +97,7 @@ export function installRendererBrowserApi(fixtures) {
     "sports:fetchWarning",
     "weather:updated",
     "astronomy:updated",
+    "sync:stateChanged",
   ]);
   const reportUnsupported = (message) => {
     apiErrors.push(message);
@@ -124,6 +128,26 @@ export function installRendererBrowserApi(fixtures) {
   const rejectUnsupported = (message) => {
     reportUnsupported(message);
     return Promise.reject(new Error(message));
+  };
+  const syncKeysForChannel = (channel, args) => {
+    if (channel === "weather:refresh") return ["weather"];
+    if (channel === "astronomy:refresh" || channel === "astronomy:refreshAll")
+      return ["astronomy"];
+    if (channel === "youtube:pollNow") return ["youtube"];
+    if (channel === "reddit:pollNtfy") return ["saved_posts"];
+    if (channel === "sports:refresh" || channel === "sports:refreshBadges") {
+      const sport = args[0]?.sport;
+      if (typeof sport !== "string" || !sport) return [];
+      return [
+        `${channel === "sports:refreshBadges" ? "sports-badges" : "sports"}:${sport}`,
+      ];
+    }
+    return [];
+  };
+  const emitSyncState = (runs) => {
+    syncRuns = runs;
+    syncSeq += 1;
+    window.__rendererBrowserEmit("sync:stateChanged", { seq: syncSeq, runs });
   };
   const teamEvents = (teamId) => {
     const noGamesToday = getScenario().sportsNoGamesToday;
@@ -165,6 +189,58 @@ export function installRendererBrowserApi(fixtures) {
   };
   const invoke = (channel, ...args) => {
     calls.push({ kind: "invoke", channel, args });
+    if (channel === "sync:getState")
+      return Promise.resolve({ seq: syncSeq, runs: syncRuns });
+    if (channel === "sync:cancel") {
+      const requestedKeys = args[0]?.keys ?? [];
+      const result = {
+        ok: true,
+        error: null,
+        cancelled: true,
+        progress: { completed: 1, total: 3 },
+        cancelledKeys: requestedKeys,
+      };
+      emitSyncState(
+        syncRuns.map((run) =>
+          requestedKeys.includes(run.key) ? { ...run, status: "stopping" } : run,
+        ),
+      );
+      return new Promise((resolve) =>
+        setTimeout(() => {
+          const matching = heldSyncs.filter((held) =>
+            requestedKeys.includes(held.key),
+          );
+          for (const held of matching) {
+            heldSyncs.splice(heldSyncs.indexOf(held), 1);
+            held.resolve(result);
+          }
+          emitSyncState(
+            syncRuns.filter((run) => !requestedKeys.includes(run.key)),
+          );
+          resolve(result);
+        }, 750),
+      );
+    }
+    const syncKeys = syncKeysForChannel(channel, args);
+    if (getScenario().holdSync && syncKeys.length > 0) {
+      const startedAt = Date.now();
+      const newRuns = syncKeys.map((key) => ({
+        key,
+        status: "running",
+        origin: "manual",
+        startedAt,
+      }));
+      emitSyncState([
+        ...syncRuns.filter((run) => !syncKeys.includes(run.key)),
+        ...newRuns,
+      ]);
+      return Promise.all(
+        syncKeys.map(
+          (key) =>
+            new Promise((resolve) => heldSyncs.push({ key, resolve })),
+        ),
+      ).then((results) => (results.length === 1 ? results[0] : results));
+    }
     if (channel === "astronomy:getSettings") {
       const delay = Math.max(
         0,
@@ -710,6 +786,11 @@ export function installRendererBrowserApi(fixtures) {
   Object.defineProperty(window, "__rendererBrowserEmit", {
     value: (channel, payload) => {
       for (const callback of listeners.get(channel) ?? []) callback(payload);
+    },
+  });
+  Object.defineProperty(window, "__rendererBrowserEmitSyncState", {
+    value: (runs) => {
+      emitSyncState(runs);
     },
   });
   Object.defineProperty(window, "__rendererBrowserSetEventDetailsHandler", {

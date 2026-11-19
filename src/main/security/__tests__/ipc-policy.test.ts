@@ -20,6 +20,12 @@ describe("IPC policy", () => {
   it("keeps invoke and event channels in their intended directions", () => {
     expect(RENDERER_TO_MAIN_CHANNELS.has(IPC.SPORTS_REFRESH)).toBe(true);
     expect(MAIN_TO_RENDERER_CHANNELS.has(IPC.SPORTS_DATA_UPDATED)).toBe(true);
+    expect(RENDERER_TO_MAIN_CHANNELS.has(IPC.SYNC_CANCEL)).toBe(true);
+    expect(RENDERER_TO_MAIN_CHANNELS.has(IPC.SYNC_GET_STATE)).toBe(true);
+    expect(MAIN_TO_RENDERER_CHANNELS.has(IPC.SYNC_CANCEL)).toBe(false);
+    expect(MAIN_TO_RENDERER_CHANNELS.has(IPC.SYNC_GET_STATE)).toBe(false);
+    expect(MAIN_TO_RENDERER_CHANNELS.has(IPC.SYNC_STATE_CHANGED)).toBe(true);
+    expect(RENDERER_TO_MAIN_CHANNELS.has(IPC.SYNC_STATE_CHANGED)).toBe(false);
     expect(RENDERER_TO_MAIN_CHANNELS.has(IPC.SPORTS_DATA_UPDATED)).toBe(false);
     expect(MAIN_TO_RENDERER_CHANNELS.has(IPC.SETTINGS_SET)).toBe(false);
     expect(RENDERER_TO_MAIN_CHANNELS.has(IPC.SETTINGS_GET_THEME_SYNC)).toBe(false);
@@ -64,6 +70,17 @@ describe("IPC policy", () => {
     expect(source).toMatch(/if \(isElectronHarnessRun\(\)\) \{\s*ipcMain\.handle\(\s*IPC\.UPDATES_SIMULATE_STATUS/);
     expect(source.match(/isAllowedGenericSettingKey\(key, isElectronHarnessRun\(\)\)/g)?.length).toBeGreaterThanOrEqual(2);
     expect(source).toMatch(/isValidGenericSettingValue\(key, value\)/);
+  });
+
+  it("registers both sync IPC handlers from registerIpcHandlers", () => {
+    const source = readFileSync(fileURLToPath(new URL("../../ipc/index.ts", import.meta.url)), "utf8");
+    expect(source).toMatch(/ipcMain\.handle\(IPC\.SYNC_CANCEL/);
+    expect(source).toMatch(/ipcMain\.handle\(IPC\.SYNC_GET_STATE/);
+    expect(source).toMatch(/import \{ initSyncBridge \} from "\.\.\/sync\/electron-bridge"/);
+    expect(source).toMatch(/export function registerIpcHandlers\(\): void \{\s*initSyncBridge\(\)/);
+    const bridge = readFileSync(fileURLToPath(new URL("../../sync/electron-bridge.ts", import.meta.url)), "utf8");
+    expect(bridge).toMatch(/app\.on\("before-quit"/);
+    expect(bridge).toMatch(/if \(!window\.isDestroyed\(\)\)/);
   });
 
   it("gates the what's-new last-seen setting to harness mode", () => {

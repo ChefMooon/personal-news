@@ -40,6 +40,7 @@ import { getSportsContentPolicy } from "./sports-content-policy";
 import { getFeaturedNextGame } from "./sports-game-selection";
 import { SportsMediumLayout } from "./SportsMediumLayout";
 import { useSportsWidgetData } from "./useSportsWidgetData";
+import { SyncButton } from "../../components/ui/sync-button";
 import { getGamePhase } from "./utils";
 
 function SportsWidget(): React.ReactElement {
@@ -60,6 +61,8 @@ function SportsWidget(): React.ReactElement {
     refreshing,
     refreshError,
     refreshNow,
+    syncStatus,
+    onSyncClick,
     leaguesById,
     enabledTeams,
     fallbackEvents,
@@ -168,17 +171,11 @@ function SportsWidget(): React.ReactElement {
             <p className="text-[11px] text-muted-foreground">
               Updated: {lastUpdatedLabel}
             </p>
-            <button
-              type="button"
-              className="p-1 rounded text-muted-foreground hover:bg-accent hover:text-foreground transition-colors disabled:opacity-50"
-              onClick={() => void refreshNow()}
-              disabled={refreshing}
-              aria-label="Refresh sports data"
-            >
-              <RefreshCcw
-                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-              />
-            </button>
+            <SyncButton
+              status={syncStatus}
+              onClick={onSyncClick}
+              idleLabel="Refresh sports data"
+            />
             {isEditing ? (
               <div className="flex items-center gap-0.5">
                 <button

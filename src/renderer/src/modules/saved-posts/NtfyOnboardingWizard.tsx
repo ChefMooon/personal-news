@@ -83,7 +83,12 @@ export function NtfyOnboardingWizard({
       const result = (await window.api.invoke(IPC.REDDIT_POLL_NTFY)) as {
         postsIngested: number;
         messagesReceived: number;
+        cancelled?: boolean;
       };
+      if (result.cancelled) {
+        toast.info("Test stopped.");
+        return;
+      }
       if (result.messagesReceived === 0) {
         toast.success("Connected to ntfy. No messages were found yet.");
       } else {

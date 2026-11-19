@@ -7,6 +7,11 @@ const cronState = vi.hoisted(() => ({
     destroy: ReturnType<typeof vi.fn>;
   }>,
 }));
+const integrationState = vi.hoisted(() => ({
+  windows: [] as Array<{ webContents: { send: ReturnType<typeof vi.fn> } }>,
+  notifySavedPostsSync: vi.fn(),
+  pollNtfy: vi.fn(),
+}));
 
 vi.mock("node-cron", () => ({
   default: {
@@ -18,7 +23,7 @@ vi.mock("node-cron", () => ({
   },
 }));
 vi.mock("electron", () => ({
-  BrowserWindow: { getAllWindows: vi.fn(() => []) },
+  BrowserWindow: { getAllWindows: vi.fn(() => integrationState.windows) },
 }));
 
 const settingsMap = new Map<string, string>();
@@ -32,28 +37,34 @@ vi.mock("../../../dev-test-data", () => ({
   isDevTestDataActive: (): boolean => true,
 }));
 vi.mock("../../../sources/reddit/ntfy", () => ({
-  pollNtfy: vi.fn().mockResolvedValue({
+  pollNtfy: integrationState.pollNtfy.mockResolvedValue({
     postsIngested: 0,
     messagesReceived: 0,
     linkOnlyCount: 0,
   }),
 }));
 vi.mock("../../../notifications/notification-service", () => ({
-  notifySavedPostsSync: vi.fn(),
+  notifySavedPostsSync: integrationState.notifySavedPostsSync,
 }));
 
+import { IPC } from "../../../../shared/ipc-types";
 import {
   applyNtfyPollInterval,
   applySavedPostsEnabled,
   RedditModule,
   triggerNtfyPoll,
 } from "../index";
+import { syncRegistry } from "../../../sync/registry";
 
 let db: Database.Database;
 
 beforeEach(() => {
   settingsMap.clear();
   cronState.tasks.length = 0;
+  integrationState.windows.length = 0;
+  integrationState.notifySavedPostsSync.mockClear();
+  integrationState.pollNtfy.mockReset();
+  integrationState.pollNtfy.mockResolvedValue({ postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 });
   db = new Database(":memory:");
 });
 
@@ -98,5 +109,26 @@ describe("Saved Posts feature gating", () => {
     RedditModule.initialize(db);
 
     await expect(triggerNtfyPoll()).rejects.toThrow("Saved Posts is disabled.");
+  });
+
+  it("emits and notifies committed posts when a manual poll is cancelled", async () => {
+    settingsMap.set("saved_posts_enabled", "true");
+    const send = vi.fn();
+    integrationState.windows.push({ webContents: { send } });
+    RedditModule.initialize(db);
+    integrationState.pollNtfy.mockImplementation(async (_database, _trigger, context) => {
+      context.setTotal(2);
+      context.unitDone(true);
+      syncRegistry.cancel("saved_posts");
+      return { postsIngested: 1, messagesReceived: 2, linkOnlyCount: 0 };
+    });
+
+    await expect(triggerNtfyPoll()).resolves.toMatchObject({ cancelled: true, postsIngested: 1 });
+    expect(integrationState.notifySavedPostsSync).toHaveBeenCalledWith(1);
+    expect(send).toHaveBeenCalledWith(IPC.REDDIT_NTFY_INGEST_COMPLETE, expect.objectContaining({
+      postsIngested: 1,
+      error: undefined,
+      summary: null,
+    }));
   });
 });

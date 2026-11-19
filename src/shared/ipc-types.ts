@@ -1,6 +1,7 @@
 // IPC channel name constants and payload types
 
 import type { ReleaseNotes } from "./release-notes-markdown.mjs";
+import type { SyncCancelFields } from "./sync";
 
 export const IPC = {
   APP_SHOW_TRAY_HINT: "app:showTrayHint",
@@ -56,6 +57,9 @@ export const IPC = {
   SPORTS_RESOLVE_RADIO_STREAM: "sports:resolveRadioStream",
   SPORTS_DATA_UPDATED: "sports:dataUpdated",
   SPORTS_FETCH_WARNING: "sports:fetchWarning",
+  SYNC_CANCEL: "sync:cancel",
+  SYNC_GET_STATE: "sync:getState",
+  SYNC_STATE_CHANGED: "sync:stateChanged",
   YOUTUBE_GET_CHANNELS: "youtube:getChannels",
   YOUTUBE_GET_VIDEOS: "youtube:getVideos",
   YOUTUBE_GET_VIDEOS_FILTERED: "youtube:getVideosFiltered",
@@ -1058,7 +1062,7 @@ export interface NtfyStaleness {
   summary: NtfySyncSummary | null;
 }
 
-export interface NtfyPollResult {
+export interface NtfyPollResult extends SyncCancelFields {
   postsIngested: number;
   messagesReceived: number;
   linkOnlyCount?: number;
@@ -1278,7 +1282,7 @@ export interface AstronomyStatus {
   enabled: boolean;
 }
 
-export interface AstronomyRefreshResult extends IpcMutationResult {
+export interface AstronomyRefreshResult extends IpcMutationResult, SyncCancelFields {
   refreshedCount: number;
 }
 
@@ -1286,6 +1290,18 @@ export interface AstronomyUpdatedEvent {
   locationIds: string[];
   ok: boolean;
 }
+
+export type NtfyPollIpcResult = NtfyPollResult;
+export type AstronomyRefreshIpcResult = AstronomyRefreshResult;
+export type {
+  SyncCancelFields,
+  SyncCancelRequest,
+  SyncCancelResult,
+  SyncKey,
+  SyncProgress,
+  SyncRunState,
+  SyncStateSnapshot,
+} from "./sync";
 
 export type {
   Block,

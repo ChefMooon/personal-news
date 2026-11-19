@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CloudSun, MapPin, Plus, RefreshCcw, Trash2 } from "lucide-react";
+import { CloudSun, MapPin, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Switch } from "../../components/ui/switch";
@@ -13,9 +13,10 @@ import {
 } from "../../components/ui/select";
 import { useWeatherLocations } from "../../hooks/useWeatherLocations";
 import { useWeatherSettings } from "../../hooks/useWeatherSettings";
+import { useWeatherRefresh } from "./useWeatherRefresh";
+import { SyncButton } from "../../components/ui/sync-button";
 import {
   IPC,
-  type IpcMutationResult,
   type WeatherSearchResult,
   type WeatherStatus,
 } from "../../../../shared/ipc-types";
@@ -47,7 +48,8 @@ export function WeatherSettingsTab(): React.ReactElement {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<WeatherSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const { status: refreshStatus, onSyncClick } = useWeatherRefresh(null, { cooldown: false });
+  const previousRefreshStatus = useRef(refreshStatus);
   const [saving, setSaving] = useState(false);
   const [intervalValue, setIntervalValue] = useState("30");
   const [rainValue, setRainValue] = useState("10");
@@ -56,7 +58,7 @@ export function WeatherSettingsTab(): React.ReactElement {
   const [freezeValue, setFreezeValue] = useState("0");
   const [heatValue, setHeatValue] = useState("32");
 
-  const reloadStatus = (): void => {
+  const reloadStatus = useCallback((): void => {
     window.api
       .invoke(IPC.WEATHER_GET_STATUS)
       .then((data) => setStatus(data as WeatherStatus))
@@ -67,11 +69,18 @@ export function WeatherSettingsTab(): React.ReactElement {
             : "Failed to load weather sync status.",
         );
       });
-  };
+  }, []);
 
   useEffect(() => {
     reloadStatus();
-  }, []);
+  }, [reloadStatus]);
+
+  useEffect(() => {
+    if (previousRefreshStatus.current !== "idle" && refreshStatus === "idle") {
+      reloadStatus();
+    }
+    previousRefreshStatus.current = refreshStatus;
+  }, [refreshStatus, reloadStatus]);
 
   useEffect(() => {
     setIntervalValue(String(settings.pollIntervalMinutes));
@@ -125,31 +134,6 @@ export function WeatherSettingsTab(): React.ReactElement {
     reloadStatus();
   };
 
-  const refreshNow = async (): Promise<void> => {
-    setRefreshing(true);
-    try {
-      const result = (await window.api.invoke(
-        IPC.WEATHER_REFRESH,
-      )) as IpcMutationResult & {
-        refreshedCount: number;
-      };
-      if (!result.ok) {
-        toast.error(result.error ?? "Failed to refresh weather data.");
-      } else {
-        toast.success(
-          `Refreshed ${result.refreshedCount} weather location${result.refreshedCount === 1 ? "" : "s"}.`,
-        );
-        reloadStatus();
-      }
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to refresh weather data.",
-      );
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   const lastUpdatedLabel = status?.lastFetchedAt
     ? new Date(status.lastFetchedAt * 1000).toLocaleString()
     : "Never";
@@ -201,15 +185,14 @@ export function WeatherSettingsTab(): React.ReactElement {
             <p className="text-xs text-muted-foreground">
               Stale locations: {status?.staleLocationCount ?? 0}
             </p>
-            <Button
-              variant="outline"
+            <SyncButton
+              variant="button"
+              buttonVariant="outline"
               size="sm"
-              onClick={() => void refreshNow()}
-              disabled={refreshing}
-            >
-              <RefreshCcw className="h-4 w-4 mr-1" />
-              {refreshing ? "Refreshing..." : "Refresh Now"}
-            </Button>
+              status={refreshStatus}
+              onClick={onSyncClick}
+              idleLabel="Refresh Now"
+            />
           </div>
         </div>
       </div>

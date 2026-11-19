@@ -42,6 +42,7 @@ import { WeatherLarge } from "./WeatherLarge";
 import { WeatherRefreshStatus } from "./WeatherRefreshStatus";
 import { AstronomyDetailsLink } from "../../components/AstronomyDetailsLink";
 import { useWeatherRefresh } from "./useWeatherRefresh";
+import { SyncButton } from "../../components/ui/sync-button";
 import { getWeatherContentPolicy } from "./weather-content-policy";
 import { registerRendererModule } from "../registry";
 import type { WeatherViewConfig } from "../../../../shared/ipc-types";
@@ -69,9 +70,10 @@ function WeatherWidget(): React.ReactElement {
   const { settings } = useWeatherSettings();
   const effectiveLocationId = config.locationId ?? settings.defaultLocationId;
   const {
-    refreshing,
     error: manualRefreshError,
     refreshNow,
+    status: refreshStatus,
+    onSyncClick,
   } = useWeatherRefresh(effectiveLocationId);
   const {
     snapshot,
@@ -179,9 +181,9 @@ function WeatherWidget(): React.ReactElement {
           <div className="flex shrink-0 items-center gap-2">
             {!isEditing && (
               <>
-                {currentRefreshError || snapshotRefreshing || refreshing ? (
+                {currentRefreshError || snapshotRefreshing || refreshStatus !== "idle" ? (
                   <WeatherRefreshStatus
-                    refreshing={snapshotRefreshing || refreshing}
+                    refreshing={snapshotRefreshing || refreshStatus !== "idle"}
                     error={currentRefreshError}
                     hasSnapshot={Boolean(snapshot)}
                     onRetry={refreshNow}
@@ -195,23 +197,11 @@ function WeatherWidget(): React.ReactElement {
                     )}
                   </p>
                 )}
-                <button
-                  type="button"
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-disabled:opacity-50"
-                  onClick={() => {
-                    if (!refreshing && !snapshotRefreshing) void refreshNow();
-                  }}
-                  aria-disabled={refreshing || snapshotRefreshing}
-                  aria-label="Refresh weather data"
-                >
-                  <RefreshCcw
-                    className={
-                      refreshing || snapshotRefreshing
-                        ? "h-4 w-4 animate-spin"
-                        : "h-4 w-4"
-                    }
-                  />
-                </button>
+                <SyncButton
+                  status={refreshStatus}
+                  onClick={onSyncClick}
+                  idleLabel="Refresh weather data"
+                />
               </>
             )}
             {!isEditing &&

@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowUp,
   Plus,
-  RefreshCcw,
   Search,
   Trash2,
 } from "lucide-react";
@@ -50,6 +49,9 @@ import {
   type SupportedSport,
 } from "../../../../shared/sports";
 import { getLeagueKey, getTrackedTeamMeta } from "./league-display";
+import { SyncButton } from "../../components/ui/sync-button";
+import { useSyncButton } from "../../hooks/useSyncState";
+import { formatStoppedNote, sportsBadgeKey, sportsKey, type SyncCancelFields } from "../../../../shared/sync";
 import {
   SPORTS_PAGE_SPORT_ORDER_KEY,
   normalizeSportOrder,
@@ -97,8 +99,6 @@ export function SportsSettingsTab(): React.ReactElement {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<TeamSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshingBadges, setRefreshingBadges] = useState(false);
   const [sportsSettings, setSportsSettings] = useState<SportsSettings>({
     pollIntervalMinutes: DEFAULT_SPORTS_POLL_INTERVAL_MINUTES,
     startupRefreshStaleMinutes: DEFAULT_SPORTS_STARTUP_REFRESH_STALE_MINUTES,
@@ -228,51 +228,46 @@ export function SportsSettingsTab(): React.ReactElement {
   );
   const sportLabel = getSportLabel(selectedSport);
 
-  const refreshNow = async (): Promise<void> => {
-    setRefreshing(true);
-    try {
-      const result = (await window.api.invoke(IPC.SPORTS_REFRESH, {
-        sport: selectedSport,
-      })) as IpcMutationResult;
-      if (!result.ok) {
-        toast.error(result.error ?? "Failed to refresh sports data.");
-        return;
-      }
+  const refreshNow = useCallback(async () => (await window.api.invoke(
+    IPC.SPORTS_REFRESH,
+    { sport: selectedSport },
+  )) as IpcMutationResult & SyncCancelFields, [selectedSport]);
+  const refreshBadgesNow = useCallback(async () => (await window.api.invoke(
+    IPC.SPORTS_REFRESH_BADGES,
+    { sport: selectedSport },
+  )) as IpcMutationResult & SyncCancelFields, [selectedSport]);
+  const handleRefreshSettled = useCallback(async (result: IpcMutationResult & SyncCancelFields) => {
+    if (result.cancelled) {
+      toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
+      await loadData();
+    } else if (!result.ok) {
+      toast.error(result.error ?? "Failed to refresh sports data.");
+    } else {
       toast.success("Sports refresh complete.");
       await loadData();
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to refresh sports data.",
-      );
-    } finally {
-      setRefreshing(false);
     }
-  };
-
-  const refreshBadgesNow = async (): Promise<void> => {
-    setRefreshingBadges(true);
-    try {
-      const result = (await window.api.invoke(IPC.SPORTS_REFRESH_BADGES, {
-        sport: selectedSport,
-      })) as IpcMutationResult;
-      if (!result.ok) {
-        toast.error(
-          result.error ?? "Failed to refresh sports badges and logos.",
-        );
-        return;
-      }
+  }, [loadData]);
+  const handleBadgesSettled = useCallback(async (result: IpcMutationResult & SyncCancelFields) => {
+    if (result.cancelled) {
+      toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
+      await loadData();
+    } else if (!result.ok) {
+      toast.error(result.error ?? "Failed to refresh sports badges and logos.");
+    } else {
       toast.success("Sports badges and logos refresh complete.");
       await loadData();
-    } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Failed to refresh sports badges and logos.",
-      );
-    } finally {
-      setRefreshingBadges(false);
     }
-  };
+  }, [loadData]);
+  const scoresSync = useSyncButton({
+    keys: [sportsKey(selectedSport)],
+    start: refreshNow,
+    onSettled: handleRefreshSettled,
+  });
+  const badgesSync = useSyncButton({
+    keys: [sportsBadgeKey(selectedSport)],
+    start: refreshBadgesNow,
+    onSettled: handleBadgesSettled,
+  });
 
   const saveRefreshSettings = async (): Promise<void> => {
     const parsed = Number.parseInt(pollIntervalValue, 10);
@@ -612,30 +607,22 @@ export function SportsSettingsTab(): React.ReactElement {
               .
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                variant="outline"
+              <SyncButton
+                variant="button"
+                buttonVariant="outline"
                 size="sm"
-                onClick={() => void refreshNow()}
-                disabled={refreshing}
-              >
-                <RefreshCcw
-                  className={`mr-1 h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-                />
-                {refreshing ? "Refreshing scores..." : "Refresh scores"}
-              </Button>
-              <Button
-                variant="outline"
+                status={scoresSync.status}
+                onClick={scoresSync.onClick}
+                idleLabel="Refresh scores"
+              />
+              <SyncButton
+                variant="button"
+                buttonVariant="outline"
                 size="sm"
-                onClick={() => void refreshBadgesNow()}
-                disabled={refreshingBadges}
-              >
-                <RefreshCcw
-                  className={`mr-1 h-4 w-4 ${refreshingBadges ? "animate-spin" : ""}`}
-                />
-                {refreshingBadges
-                  ? "Refreshing badges..."
-                  : "Refresh badges/logos"}
-              </Button>
+                status={badgesSync.status}
+                onClick={badgesSync.onClick}
+                idleLabel="Refresh badges/logos"
+              />
             </div>
           </div>
         </div>

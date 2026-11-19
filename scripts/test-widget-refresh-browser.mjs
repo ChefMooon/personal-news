@@ -137,11 +137,11 @@ try {
     }, test);
     await page.waitForFunction(() => window.fixturePending.length >= 3);
     if (test.id === "weather") {
-      if ((await focusButton.getAttribute("aria-disabled")) !== "true")
-        throw Error("Weather refresh must be unavailable while pending");
-      await page.keyboard.press("Enter");
-      if ((await page.evaluate(() => window.manualWeatherCalls)) !== 0)
-        throw Error("Pending weather refresh accepted duplicate activation");
+      const refreshWeatherButton = widgets
+        .first()
+        .getByRole("button", { name: "Refresh weather data" });
+      if (!(await refreshWeatherButton.isEnabled()))
+        throw Error("Weather refresh must remain enabled while snapshot is pending");
     }
     const pendingStable = await widgets.evaluateAll((elements) =>
       elements.every(

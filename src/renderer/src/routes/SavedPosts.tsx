@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { IPC } from "../../../shared/ipc-types";
+import { formatStoppedNote, type SyncCancelFields } from "../../../shared/sync";
 import type {
   SavedPost,
   LinkSource,
@@ -30,6 +31,8 @@ import {
 } from "../components/ui/alert-dialog";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { SyncButton } from "../components/ui/sync-button";
+import { useSyncButton } from "../hooks/useSyncState";
 import { Input } from "../components/ui/input";
 import {
   Tooltip,
@@ -47,7 +50,6 @@ import {
   Bookmark,
   Search,
   Tags,
-  RefreshCw,
   Plus,
   X,
   Trash2,
@@ -316,7 +318,6 @@ function SavedPostsContent(): React.ReactElement {
   const [showAddModal, setShowAddModal] = useState(false);
   const [dismissedStale, setDismissedStale] = useState(false);
   const [staleWarningVisible, setStaleWarningVisible] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [selectedPostIds, setSelectedPostIds] = useState<Set<string>>(
     new Set(),
   );
@@ -420,27 +421,32 @@ function SavedPostsContent(): React.ReactElement {
     return () => window.removeEventListener("keydown", handleEscape);
   }, [selectedPostIds.size]);
 
-  const handleSyncNow = async (): Promise<void> => {
-    setSyncing(true);
-    try {
-      await window.api.invoke(IPC.REDDIT_POLL_NTFY);
-      await refetch();
-      setSelectedPostIds(new Set());
-      staleness.refetch();
-      setDismissedStale(true);
-      setStaleWarningVisible(false);
-      setDismissedNtfyWarningKey(null, window.localStorage);
-      toast.success("Saved Posts sync completed.");
-    } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Failed to sync Saved Posts. Check your ntfy settings.",
-      );
-    } finally {
-      setSyncing(false);
-    }
-  };
+  const syncButton = useSyncButton({
+    keys: ["saved_posts"],
+    start: () => window.api.invoke(IPC.REDDIT_POLL_NTFY) as Promise<SyncCancelFields>,
+    onSettled: async (result) => {
+      try {
+        await refetch();
+        staleness.refetch();
+        if (result.cancelled) {
+          toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
+          return;
+        }
+        setSelectedPostIds(new Set());
+        setDismissedStale(true);
+        setStaleWarningVisible(false);
+        setDismissedNtfyWarningKey(null, window.localStorage);
+        toast.success("Saved Posts sync completed.");
+      } catch (err) {
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : "Failed to sync Saved Posts. Check your ntfy settings.",
+        );
+      }
+    },
+  });
+  const handleSyncNow = (): Promise<void> => syncButton.onClick();
 
   const handleOnboardingComplete = (): void => {
     setShowOnboarding(false);
@@ -606,17 +612,14 @@ function SavedPostsContent(): React.ReactElement {
             <Tags className="h-3.5 w-3.5 mr-1" />
             Manage Tags
           </Button>
-          <Button
-            variant="outline"
+          <SyncButton
+            status={syncButton.status}
+            onClick={() => void syncButton.onClick()}
+            variant="button"
+            buttonVariant="outline"
             size="sm"
-            onClick={() => void handleSyncNow()}
-            disabled={syncing}
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 mr-1 ${syncing ? "animate-spin" : ""}`}
-            />
-            Sync
-          </Button>
+            idleLabel="Sync"
+          />
         </div>
       </div>
 
@@ -668,7 +671,7 @@ function SavedPostsContent(): React.ReactElement {
           }}
           onSyncNow={handleSyncNow}
           onOpenDetails={handleOpenSyncDetails}
-          loading={syncing}
+          syncStatus={syncButton.status}
         />
       )}
 

@@ -34,6 +34,12 @@ import {
 import { readCachedSnapshot } from "../astronomy/cache";
 import { fetchBoundedText } from "../../security/network";
 import {
+  syncRegistry,
+  throwIfAborted,
+  type SyncContext,
+  type SyncOutcome,
+} from "../../sync/registry";
+import {
   floorUnixSecondsToHour,
   mapCurrentConditions,
   splitYesterdayFromDaily,
@@ -63,7 +69,6 @@ const DEFAULT_WEATHER_SETTINGS: WeatherSettings = {
 
 let dbRef: Database.Database | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
-const refreshPromises = new Map<WeatherRefreshTrigger, Promise<number>>();
 
 type WeatherRefreshTrigger = "automatic" | "manual";
 
@@ -570,6 +575,7 @@ function evaluateAlerts(
 async function fetchForecast(
   location: WeatherLocation,
   settings: WeatherSettings,
+  signal: AbortSignal,
 ): Promise<{
   current: WeatherCurrentConditions;
   hourly: WeatherHourlyPoint[];
@@ -600,6 +606,7 @@ async function fetchForecast(
       timeoutMs: 15_000,
       maxBytes: 1_000_000,
       maxRedirects: 3,
+      signal,
       validateRedirect: (_from, to) =>
         to.protocol === "https:" && to.hostname === "api.open-meteo.com",
     },
@@ -626,7 +633,8 @@ async function fetchForecast(
   const currentHourlyIndex = hourlyTimes.findIndex(
     (time) => toUnixSeconds(String(time)) === currentHour,
   );
-  const airQuality = await fetchAirQuality(location);
+  throwIfAborted(signal);
+  const airQuality = await fetchAirQuality(location, signal);
 
   const current = mapCurrentConditions(
     payload.current,
@@ -685,6 +693,7 @@ async function fetchForecast(
 
 async function fetchAirQuality(
   location: WeatherLocation,
+  signal: AbortSignal,
 ): Promise<number | null> {
   const params = new URLSearchParams({
     latitude: String(location.latitude),
@@ -700,6 +709,7 @@ async function fetchAirQuality(
         timeoutMs: 10_000,
         maxBytes: 256_000,
         maxRedirects: 3,
+        signal,
         validateRedirect: (_from, to) =>
           to.protocol === "https:" &&
           to.hostname === "air-quality-api.open-meteo.com",
@@ -717,6 +727,9 @@ async function fetchAirQuality(
     };
     return toNullableNumber(payload.current?.us_aqi);
   } catch (error) {
+    if (signal.aborted) {
+      throw error;
+    }
     console.error("[Weather] Air quality request failed:", error);
     return null;
   }
@@ -726,13 +739,15 @@ async function refreshLocation(
   location: WeatherLocation,
   settings: WeatherSettings,
   trigger: WeatherRefreshTrigger,
-): Promise<void> {
+  context: SyncContext,
+): Promise<boolean> {
   const db = ensureDb();
   if (trigger === "automatic" && isDevTestDataActive(db)) {
-    return;
+    return false;
   }
 
-  const result = await fetchForecast(location, settings);
+  const result = await fetchForecast(location, settings, context.signal);
+  throwIfAborted(context.signal);
   const fetchedAt = Math.floor(Date.now() / 1000);
 
   const shouldNotify = db.transaction(() => {
@@ -783,8 +798,12 @@ async function refreshLocation(
     return changed;
   })();
 
+  if (shouldNotify !== null) {
+    context.unitDone();
+  }
+
   if (shouldNotify === null) {
-    return;
+    return false;
   }
 
   if (shouldNotify) {
@@ -792,16 +811,20 @@ async function refreshLocation(
   }
 
   if (trigger === "automatic" && isDevTestDataActive(db)) {
-    return;
+    return true;
   }
 
   // Astronomy enrichment after successful Weather persistence. Astronomy
   // failure must never reject or roll back the Weather refresh.
+  if (context.signal.aborted) {
+    return true;
+  }
   try {
     await triggerAstronomyRefresh(
       location.id,
       result.current.time,
       trigger === "automatic" ? "automatic" : "manual",
+      context,
     );
   } catch (error) {
     console.error(
@@ -809,26 +832,41 @@ async function refreshLocation(
       error,
     );
   }
+  return true;
 }
 
 async function doRefresh(
   locationId: string | undefined,
   trigger: WeatherRefreshTrigger,
+  context: SyncContext,
 ): Promise<number> {
   const settings = getSettings();
   const locations = locationId
     ? listLocations().filter((location) => location.id === locationId)
     : listLocations();
+  context.setTotal(locations.length);
+  let committed = 0;
 
   for (const location of locations) {
+    if (context.signal.aborted) break;
     if (trigger === "automatic" && isDevTestDataActive(ensureDb())) {
       break;
     }
-    await refreshLocation(location, settings, trigger);
+    try {
+      if (await refreshLocation(location, settings, trigger, context)) {
+        committed += 1;
+      } else {
+        context.unitDone(false);
+      }
+    } catch (error) {
+      if (context.signal.aborted) break;
+      context.unitDone(false);
+      throw error;
+    }
   }
 
-  emitWeatherUpdated();
-  return locations.length;
+  if (committed > 0) emitWeatherUpdated();
+  return committed;
 }
 
 function schedulePolling(): void {
@@ -928,21 +966,15 @@ export function getWeatherSnapshot(locationId: string): WeatherSnapshot | null {
 export async function triggerWeatherRefresh(
   locationId?: string,
   trigger: WeatherRefreshTrigger = "manual",
-): Promise<number> {
+): Promise<SyncOutcome<number>> {
   if (trigger === "manual" && !isWeatherEnabled()) {
     throw new Error("Weather is disabled.");
   }
-
-  const existing = refreshPromises.get(trigger);
-  if (existing) {
-    return existing;
+  if (trigger === "automatic" && dbRef && isDevTestDataActive(dbRef)) {
+    return { status: "completed", value: 0, progress: { total: 0, completed: 0 } };
   }
 
-  const task = doRefresh(locationId, trigger).finally(() => {
-    refreshPromises.delete(trigger);
-  });
-  refreshPromises.set(trigger, task);
-  return task;
+  return syncRegistry.runSync("weather", trigger === "automatic" ? "scheduled" : "manual", (context) => doRefresh(locationId, trigger, context));
 }
 
 export function getWeatherStatus(): WeatherStatus {

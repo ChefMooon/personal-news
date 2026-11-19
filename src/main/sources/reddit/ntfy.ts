@@ -10,6 +10,7 @@ import { processNtfyMessage } from "./ntfy-message.mjs";
 import { createNtfyDedupeTracker } from "./dedupe";
 import { isDevTestDataActive } from "../../dev-test-data";
 import { fetchBoundedText, parseHttpUrl } from "../../security/network";
+import { abortableDelay, raceWithAbort, throwIfAborted, type SyncContext } from "../../sync/registry";
 
 export { processNtfyMessage };
 
@@ -22,6 +23,7 @@ interface NtfyMessage {
 interface ProcessItemsWithDelayOptions {
   delayMs: number;
   delayFn?: (ms: number) => Promise<void>;
+  signal?: AbortSignal;
 }
 
 export async function processItemsWithDelay<T>(
@@ -30,9 +32,11 @@ export async function processItemsWithDelay<T>(
   options: ProcessItemsWithDelayOptions,
 ): Promise<void> {
   for (const [index, item] of items.entries()) {
+    if (options.signal) throwIfAborted(options.signal);
     await processor(item);
     if (index < items.length - 1) {
-      await options.delayFn?.(options.delayMs);
+      if (options.signal) await abortableDelay(options.delayMs, options.signal);
+      else await options.delayFn?.(options.delayMs);
     }
   }
 }
@@ -68,6 +72,7 @@ export function buildNtfySyncSummary(input: {
 export async function pollNtfy(
   db: Database.Database,
   trigger: "automatic" | "manual" = "manual",
+  context?: SyncContext,
 ): Promise<{ postsIngested: number; messagesReceived: number; linkOnlyCount: number }> {
   const isPaused = () => trigger === "automatic" && isDevTestDataActive(db);
   if (isPaused()) {
@@ -134,9 +139,13 @@ export async function pollNtfy(
       timeoutMs: 10_000,
       maxBytes: 1_000_000,
       maxRedirects: 3,
+      signal: context?.signal,
       validateRedirect: (_from, to) => to.origin === configuredServer.origin,
     }));
   } catch (error) {
+    if (context?.signal.aborted) {
+      return { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 };
+    }
     const summary = buildNtfySyncSummary({
       messagesReceived: 0,
       postsIngested: 0,
@@ -153,6 +162,9 @@ export async function pollNtfy(
     );
   }
 
+  if (context?.signal.aborted) {
+    return { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 };
+  }
   if (!response.ok) {
     throw new Error(`ntfy returned HTTP ${response.status}`);
   }
@@ -221,49 +233,77 @@ export async function pollNtfy(
     pendingUrls.push({ url, note, retryCursor });
   }
 
+  context?.setTotal(pendingUrls.length);
   let retryCursor: string | null | undefined;
+  let nextPendingIndex = 0;
 
-  await processItemsWithDelay(
-    pendingUrls,
-    async ({ url, note, retryCursor: itemRetryCursor }) => {
-      if (isPaused()) {
-        return;
-      }
-      try {
-        console.log(`[ntfy] Fetching metadata for: ${url}`);
-        const post = await fetchMetadataForUrl(url, note);
-        console.log(
-          `[ntfy] Fetched post: id=${post.postId}, source=${post.source}, title="${post.title}"`,
-        );
-        const inserted = db.transaction(() => {
-          if (isPaused()) {
-            return false;
-          }
-          const metadataStatus = persistSavedPost(db, post);
-          return metadataStatus;
-        })();
-        if (inserted !== false) {
-          postsIngested++;
-          if (inserted === "link_only") linkOnlyCount++;
-          console.log(`[ntfy] Post ingested: ${post.postId}`);
+  try {
+    await processItemsWithDelay(
+      pendingUrls,
+      async ({ url, note, retryCursor: itemRetryCursor }) => {
+        if (context?.signal.aborted) throwIfAborted(context.signal);
+        if (isPaused()) {
+          return;
         }
-      } catch (error) {
-        // Earlier versions marked URLs as seen before metadata fetch completed. Release
-        // this URL so a failed link can be retried on the next ntfy poll.
-        dedupeTracker.removeUrls([url]);
-        if (retryCursor === undefined) retryCursor = itemRetryCursor;
-        const message = error instanceof Error ? error.message : String(error);
-        failedEntries.push({ url, error: message });
-        console.warn(`[ntfy] Failed to fetch metadata for ${url}:`, error);
-      }
-    },
-    {
-      delayMs,
-      delayFn: async (ms) => {
-        await new Promise((resolve) => setTimeout(resolve, ms));
+        try {
+          console.log(`[ntfy] Fetching metadata for: ${url}`);
+          const post = context
+            ? await raceWithAbort(fetchMetadataForUrl(url, note), context.signal)
+            : await fetchMetadataForUrl(url, note);
+          console.log(
+            `[ntfy] Fetched post: id=${post.postId}, source=${post.source}, title="${post.title}"`,
+          );
+          const inserted = db.transaction(() => {
+            if (context?.signal.aborted) throwIfAborted(context.signal);
+            if (isPaused()) {
+              return false;
+            }
+            const metadataStatus = persistSavedPost(db, post);
+            return metadataStatus;
+          })();
+          if (inserted !== false) {
+            postsIngested++;
+            if (inserted === "link_only") linkOnlyCount++;
+            console.log(`[ntfy] Post ingested: ${post.postId}`);
+          }
+          context?.unitDone(inserted !== false);
+        } catch (error) {
+          if (context?.signal.aborted) {
+            dedupeTracker.removeUrls([url]);
+            throw error;
+          }
+          // Earlier versions marked URLs as seen before metadata fetch completed. Release
+          // this URL so a failed link can be retried on the next ntfy poll.
+          dedupeTracker.removeUrls([url]);
+          if (retryCursor === undefined) retryCursor = itemRetryCursor;
+          const message = error instanceof Error ? error.message : String(error);
+          failedEntries.push({ url, error: message });
+          console.warn(`[ntfy] Failed to fetch metadata for ${url}:`, error);
+          context?.unitDone(false);
+        }
+        nextPendingIndex++;
       },
-    },
-  );
+      {
+        delayMs,
+        delayFn: async (ms) => {
+          await new Promise((resolve) => setTimeout(resolve, ms));
+        },
+        signal: context?.signal,
+      },
+    );
+    if (context?.signal.aborted) throwIfAborted(context.signal);
+  } catch (error) {
+    if (!context?.signal.aborted) throw error;
+    const dropped = pendingUrls.slice(nextPendingIndex);
+    dedupeTracker.removeUrls(dropped.map(({ url }) => url));
+    const cancellationCursor = retryCursor !== undefined
+      ? retryCursor
+      : dropped[0]?.retryCursor ?? null;
+    if (cancellationCursor) {
+      writeSyncSettings({ ntfy_last_message_id: cancellationCursor });
+    }
+    return { postsIngested, messagesReceived, linkOnlyCount };
+  }
 
   if (isPaused()) {
     return { postsIngested, messagesReceived, linkOnlyCount };

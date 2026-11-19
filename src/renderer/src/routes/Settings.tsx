@@ -27,6 +27,8 @@ import {
 } from "../components/ui/tabs";
 import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
+import { SyncButton } from "../components/ui/sync-button";
+import { useSyncButton } from "../hooks/useSyncState";
 import { Switch } from "../components/ui/switch";
 import { WhatsNewDialog } from "../components/WhatsNewDialog";
 import { hasReleaseNotesContent } from "../lib/release-notes";
@@ -80,6 +82,7 @@ import {
   type NtfySyncSummary,
   type DevTestDataStatus,
 } from "../../../shared/ipc-types";
+import { formatStoppedNote, type SyncCancelFields } from "../../../shared/sync";
 import {
   Select,
   SelectContent,
@@ -119,7 +122,6 @@ function YouTubeTab(): React.ReactElement {
   const [adding, setAdding] = useState(false);
   const [intervalValue, setIntervalValue] = useState("15");
   const [savingInterval, setSavingInterval] = useState(false);
-  const [pollingNow, setPollingNow] = useState(false);
   const [clearingVideoCache, setClearingVideoCache] = useState(false);
   const canSubmitChannel = addInput.trim().length > 0 && !adding;
 
@@ -323,25 +325,19 @@ function YouTubeTab(): React.ReactElement {
     }
   };
 
-  const pollNow = async (): Promise<void> => {
-    setPollingNow(true);
-    try {
-      const result = (await window.api.invoke(
-        IPC.YOUTUBE_POLL_NOW,
-      )) as IpcMutationResult;
-      if (!result.ok) {
+  const pollButton = useSyncButton({
+    keys: ["youtube"],
+    start: () => window.api.invoke(IPC.YOUTUBE_POLL_NOW) as Promise<IpcMutationResult & SyncCancelFields>,
+    onSettled: (result) => {
+      if (result.cancelled) {
+        toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
+      } else if (!result.ok) {
         toast.error(result.error ?? "Failed to run YouTube RSS poll.");
-        return;
+      } else {
+        toast.success("YouTube RSS poll completed.");
       }
-      toast.success("YouTube RSS poll completed.");
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to run YouTube RSS poll.",
-      );
-    } finally {
-      setPollingNow(false);
-    }
-  };
+    },
+  });
 
   const clearVideoCache = async (): Promise<void> => {
     const confirmed = window.confirm(
@@ -613,13 +609,13 @@ function YouTubeTab(): React.ReactElement {
 
       <div>
         <h3 className="text-sm font-medium mb-2">YouTube Sync</h3>
-        <Button
-          variant="outline"
-          onClick={() => void pollNow()}
-          disabled={pollingNow}
-        >
-          {pollingNow ? "Polling..." : "Poll Now"}
-        </Button>
+        <SyncButton
+          status={pollButton.status}
+          onClick={() => void pollButton.onClick()}
+          variant="button"
+          buttonVariant="outline"
+          idleLabel="Poll Now"
+        />
         <p className="mt-2 text-xs text-muted-foreground">
           Runs a YouTube poll immediately using the current channel list and API
           key.
@@ -2281,7 +2277,12 @@ function SavedPostsTab({
     try {
       const result = (await window.api.invoke(IPC.REDDIT_POLL_NTFY)) as {
         postsIngested: number;
+        cancelled?: boolean;
       };
+      if (result.cancelled) {
+        toast.info("Test stopped.");
+        return;
+      }
       toast.success(`Connected. ${result.postsIngested} messages received.`);
       loadStatus();
     } catch (err) {

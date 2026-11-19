@@ -38,6 +38,9 @@ import {
   normalizeSidebarConfig,
 } from "../../shared/ipc-types";
 import { getFeatureIdForSettingKey } from "../../shared/feature-manifest";
+import { isSyncKey, type SyncKey } from "../../shared/sync";
+import { cancelFields, syncRegistry } from "../sync/registry";
+import { initSyncBridge } from "../sync/electron-bridge";
 import {
   DEFAULT_LARGE_VISIBLE_CHANNEL_COUNT,
   normalizeLargeVisibleChannelCount,
@@ -1501,6 +1504,22 @@ function getCurrentThemeInfo(): ThemeInfo {
 }
 
 export function registerIpcHandlers(): void {
+  initSyncBridge();
+  ipcMain.handle(IPC.SYNC_CANCEL, (_event, args: unknown) => {
+    const keys =
+      args && typeof args === "object" && "keys" in args
+        ? (args as { keys?: unknown }).keys
+        : undefined;
+    if (!Array.isArray(keys) || keys.length > 16 || !keys.every(isSyncKey)) {
+      return { ok: false, error: "Invalid sync keys.", cancelledKeys: [] };
+    }
+    return {
+      ok: true,
+      error: null,
+      cancelledKeys: syncRegistry.cancelMany(keys as SyncKey[]),
+    };
+  });
+  ipcMain.handle(IPC.SYNC_GET_STATE, () => syncRegistry.getSnapshot());
   registerSportsIpcHandlers(guardedIpcMain);
 
   function getSenderWindowOrThrow(sender: Electron.WebContents): BrowserWindow {
@@ -1841,10 +1860,10 @@ export function registerIpcHandlers(): void {
   );
 
   // youtube:pollNow
-  ipcMain.handle(IPC.YOUTUBE_POLL_NOW, async (): Promise<IpcMutationResult> => {
+  ipcMain.handle(IPC.YOUTUBE_POLL_NOW, async (): Promise<IpcMutationResult & import("../../shared/sync").SyncCancelFields> => {
     try {
-      await triggerYouTubePollNow();
-      return { ok: true, error: null };
+      const outcome = await triggerYouTubePollNow();
+      return { ok: true, error: null, ...cancelFields(outcome) };
     } catch (error) {
       return {
         ok: false,
@@ -2470,6 +2489,7 @@ export function registerIpcHandlers(): void {
       messagesReceived: result.messagesReceived,
       linkOnlyCount: result.linkOnlyCount,
       lastPolledAt,
+      ...(result.cancelled ? { cancelled: true, progress: result.progress } : {}),
     };
   });
 
@@ -3511,10 +3531,16 @@ export function registerIpcHandlers(): void {
     async (
       _event,
       locationId?: string,
-    ): Promise<IpcMutationResult & { refreshedCount: number }> => {
+    ): Promise<IpcMutationResult & import("../../shared/sync").SyncCancelFields & { refreshedCount: number }> => {
       try {
-        const refreshedCount = await triggerWeatherRefresh(locationId);
-        return { ok: true, error: null, refreshedCount };
+        const outcome = await triggerWeatherRefresh(locationId);
+        const refreshedCount =
+          outcome.status === "completed"
+            ? outcome.value
+            : outcome.status === "cancelled"
+              ? outcome.value ?? outcome.progress.completed
+              : 0;
+        return { ok: true, error: null, refreshedCount, ...cancelFields(outcome) };
       } catch (error) {
         return {
           ok: false,
@@ -3555,14 +3581,22 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     IPC.ASTRONOMY_REFRESH,
     async (_event, locationId?: string): Promise<AstronomyRefreshResult> => {
-      return triggerAstronomyRefresh(locationId);
+      try {
+        return await triggerAstronomyRefresh(locationId);
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : "Failed to refresh astronomy data.", refreshedCount: 0 };
+      }
     },
   );
 
   ipcMain.handle(
     IPC.ASTRONOMY_REFRESH_ALL,
-    (): Promise<AstronomyRefreshResult> => {
-      return triggerAstronomyRefresh();
+    async (): Promise<AstronomyRefreshResult> => {
+      try {
+        return await triggerAstronomyRefresh();
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : "Failed to refresh astronomy data.", refreshedCount: 0 };
+      }
     },
   );
 

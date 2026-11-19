@@ -1,8 +1,10 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { RefreshCcw, Settings, ShieldAlert, Trophy } from "lucide-react";
+import { Settings, ShieldAlert, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "../components/ui/button";
+import { SyncButton } from "../components/ui/sync-button";
+import { useSyncButton } from "../hooks/useSyncState";
 import { Separator } from "../components/ui/separator";
 import { useSportsEnabled } from "../contexts/SportsEnabledContext";
 import { ExpandedGameCard } from "../modules/sports/ExpandedGameCard";
@@ -34,6 +36,7 @@ import {
   getSportLabel,
   type SupportedSport,
 } from "../../../shared/sports";
+import { formatStoppedNote, syncKeysForSports, type SyncCancelFields } from "../../../shared/sync";
 
 export default function SportsPage(): React.ReactElement {
   const navigate = useNavigate();
@@ -50,7 +53,6 @@ export default function SportsPage(): React.ReactElement {
     Record<string, SportStandingRow[]>
   >({});
   const [loading, setLoading] = React.useState(true);
-  const [refreshing, setRefreshing] = React.useState(false);
   const [updating, setUpdating] = React.useState(false);
   const [todayGamesCollapsed, setTodayGamesCollapsed] = React.useState(false);
   const [selectedEvent, setSelectedEvent] = React.useState<SportEvent | null>(
@@ -205,35 +207,39 @@ export default function SportsPage(): React.ReactElement {
     });
   }, []);
 
-  const refreshAll = async (): Promise<void> => {
-    setRefreshing(true);
-    setUpdating(true);
-    try {
-      const results = (await Promise.all(
-        SUPPORTED_SPORTS.map((sport) =>
+  const syncButton = useSyncButton({
+    keys: syncKeysForSports(SUPPORTED_SPORTS),
+    start: async () => {
+      setUpdating(true);
+      try {
+        return await Promise.all(SUPPORTED_SPORTS.map((sport) =>
           window.api.invoke(IPC.SPORTS_REFRESH, { sport }),
-        ),
-      )) as IpcMutationResult[];
-
+        )) as Array<IpcMutationResult & SyncCancelFields>;
+      } catch (error) {
+        setUpdating(false);
+        throw error;
+      }
+    },
+    onSettled: (results) => {
+      const cancelled = results.filter((result) => result.cancelled);
+      if (cancelled.length > 0) {
+        const progress = cancelled.reduce((sum, result) => ({
+          completed: sum.completed + (result.progress?.completed ?? 0),
+          total: sum.total + (result.progress?.total ?? 0),
+        }), { completed: 0, total: 0 });
+        toast.info(formatStoppedNote(progress));
+        setUpdating(false);
+        return;
+      }
       const failed = results.find((result) => !result.ok);
       if (failed) {
         setUpdating(false);
         toast.error(failed.error ?? "Failed to refresh sports data.");
         return;
       }
-
       toast.success("Sports refresh complete.");
-    } catch (error) {
-      setUpdating(false);
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to refresh sports data.",
-      );
-    } finally {
-      setRefreshing(false);
-    }
-  };
+    },
+  });
 
   const enabledLeaguesBySport = React.useMemo(() => {
     const map = new Map<string, SportLeague[]>();
@@ -365,17 +371,13 @@ export default function SportsPage(): React.ReactElement {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void refreshAll()}
-                disabled={refreshing}
-              >
-                <RefreshCcw
-                  className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-                />
-                Refresh
-              </Button>
+              <SyncButton
+                status={syncButton.status}
+                onClick={() => void syncButton.onClick()}
+                variant="button"
+                buttonVariant="outline"
+                idleLabel="Refresh"
+              />
               <Button
                 type="button"
                 variant="outline"
