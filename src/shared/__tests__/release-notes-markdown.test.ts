@@ -128,7 +128,7 @@ describe("canonical file hashes", () => {
     const expected = new Map([
       [
         "../release-notes-markdown.mjs",
-        "4873c9967ed669085f3a23b33c97d877bb90489aa78a0607fbaa136b28a67c32",
+        "76850115a81773fd04f86af28e48094e3d30442c6bc2b38cd00465590262fce2",
       ],
       [
         "../release-notes-markdown.d.mts",
