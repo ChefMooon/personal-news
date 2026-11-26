@@ -3,7 +3,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { formatPreviousResult, shortTeamName } from "../game-card-utils";
 import { GameCardFooter } from "../GameCardFooter";
-import { SportLabel } from "../SportLabel";
+import { SportIcon, SportLabel } from "../SportLabel";
 import { CompactSportsView } from "../CompactSportsView";
 import { MediumLiveGameView } from "../MediumLiveGameView";
 import { getLocalDateKey } from "../../../../../shared/sports-event-utils";
@@ -137,11 +137,17 @@ describe("SportLabel", () => {
     );
   }
 
-  it("renders the sport text and marker for supported sports", () => {
-    for (const sport of ["Basketball", "Baseball", "Ice Hockey"]) {
+  it("renders custom SVGs and normalized labels for supported sports", () => {
+    for (const [sport, icon, label] of [
+      ["Basketball", "basketball", "Basketball"],
+      ["Baseball", "baseball", "Baseball"],
+      ["Ice Hockey", "hockey", "Hockey"],
+    ]) {
       const html = renderLabel(sport);
-      expect(html).toContain(sport);
+      expect(html).toContain(`data-sport-icon="${icon}"`);
+      expect(html).toContain(`<span class="truncate">${label}</span>`);
       expect(html).toContain("data-sports-sport-label");
+      expect(html).toContain(`title="${label}"`);
     }
   });
 
@@ -149,6 +155,17 @@ describe("SportLabel", () => {
     const html = renderLabel("Cricket");
     expect(html).toContain("Cricket");
     expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("<svg");
+  });
+
+  it("renders the Trophy fallback for unknown SportIcon values", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(SportIcon, { sport: "Cricket", className: "text-current" }),
+    );
+    expect(html).toContain("text-current");
+    expect(html).toContain("lucide-trophy");
+    expect(html).toContain("<svg");
+    expect(html).toContain("<path");
   });
 
   it("uses the compact icon and text sizes", () => {
