@@ -12,6 +12,8 @@ export function installRendererBrowserApi(fixtures) {
   let syncRuns = [];
   const heldSyncs = [];
   let eventDetailsHandler = null;
+  let savedPostMutationFailures = 0;
+  let savedPostMutationDelay = 0;
   const settings = {
     weather_enabled: "true",
     sports_enabled: "true",
@@ -143,6 +145,20 @@ export function installRendererBrowserApi(fixtures) {
       ];
     }
     return [];
+  };
+  const applySavedPostMutation = (channel, args) => {
+    if (savedPostMutationFailures > 0) {
+      savedPostMutationFailures -= 1;
+      return { ok: false, error: "Synthetic mutation failure." };
+    }
+    const post = fixtures.savedPosts.find((item) => item.post_id === args[0]);
+    if (!post) return { ok: false, error: "Saved post not found." };
+    if (channel === "reddit:setSavedPostViewed") {
+      post.viewed_at = args[1] ? Math.floor(Date.now() / 1000) : null;
+    } else {
+      post.note = args[1];
+    }
+    return { ok: true, error: null };
   };
   const emitSyncState = (runs) => {
     syncRuns = runs;
@@ -347,6 +363,17 @@ export function installRendererBrowserApi(fixtures) {
     if (channel === "settings:set") {
       settings[args[0]] = args[1];
       return Promise.resolve(true);
+    }
+    if (
+      channel === "reddit:setSavedPostViewed" ||
+      channel === "reddit:updateSavedPostNote"
+    ) {
+      const delay = channel === "reddit:updateSavedPostNote" ? savedPostMutationDelay : 0;
+      savedPostMutationDelay = 0;
+      if (delay > 0) {
+        return new Promise((resolve) => setTimeout(() => resolve(applySavedPostMutation(channel, args)), delay));
+      }
+      return Promise.resolve(applySavedPostMutation(channel, args));
     }
     if (channel === "settings:setYouTubeApiKey") {
       youtubeApiKeySet = true;
@@ -797,6 +824,12 @@ export function installRendererBrowserApi(fixtures) {
     value: (handler) => {
       eventDetailsHandler = handler;
     },
+  });
+  Object.defineProperty(window, "__rendererBrowserFailNextSavedPostMutation", {
+    value: () => { savedPostMutationFailures += 1; },
+  });
+  Object.defineProperty(window, "__rendererBrowserDelayNextSavedPostNote", {
+    value: (delay) => { savedPostMutationDelay = Math.max(0, Number(delay) || 0); },
   });
   Object.defineProperty(window, "__rendererBrowserGetSidebarConfig", {
     value: () => JSON.parse(JSON.stringify(sidebarConfig)),

@@ -264,6 +264,9 @@ If the last successful ntfy poll was more than 24 hours ago, a non-blocking warn
 - A search bar filters by title text.
 - Filter controls: by subreddit, by tag, by source, and by viewed/unviewed state.
 - Assumed: client-side search over SQLite (FTS5 or simple LIKE query) — no external search service.
+- On the full-page route, each post card includes a labeled selection checkbox and a viewed-state toggle. Selection uses visible card styling, and viewed cards retain a distinct surface and icon state.
+- Body URLs are display-only buttons that open valid HTTP(S) links through the system shell. Standalone `pic.twitter.com/...` photo tokens are hidden in the display; stored body text is unchanged.
+- Notes can be edited inline with Save and Cancel actions. Saving updates the saved post note, while Cancel discards the draft and restores focus to the note action.
 
 ### 6.3 Tags
 

@@ -47,6 +47,11 @@ import {
 } from "../../components/ui/alert-dialog";
 import { cn } from "../../lib/utils";
 import { getManagedTagSuggestions, normalizeTags } from "./tag-utils";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "../../components/ui/tooltip";
 
 interface SavedPostItemActionsProps {
   post: SavedPost;
@@ -286,69 +291,83 @@ export function SavedPostItemActions({
   );
 
   const trigger = (
-    <button
-      ref={triggerRef}
-      type="button"
-      onClick={(event) => {
-        event.stopPropagation();
-        if (menuPosition) {
-          closeMenu();
-        } else {
-          openFromTrigger();
-        }
-      }}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        openMenuAt(event.clientX, event.clientY);
-      }}
-      className="mt-0.5 p-1 rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-      aria-label="Saved post actions"
-      aria-haspopup="menu"
-      aria-expanded={menuPosition !== null}
-      title="Saved post actions"
-    >
-      <MoreHorizontal className="h-4 w-4" />
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            if (menuPosition) {
+              closeMenu();
+            } else {
+              openFromTrigger();
+            }
+          }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            openMenuAt(event.clientX, event.clientY);
+          }}
+          className="mt-0.5 p-1 rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+          aria-label="Saved post actions"
+          aria-haspopup="menu"
+          aria-expanded={menuPosition !== null}
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>Saved post actions</TooltipContent>
+    </Tooltip>
   );
 
   const viewedToggle = (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.stopPropagation();
-        onSetViewed(post, !isViewed);
-      }}
-      className="mt-0.5 inline-flex items-center justify-center rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-      aria-label={isViewed ? "Mark post as unviewed" : "Mark post as viewed"}
-      aria-pressed={isViewed}
-      title={
-        isViewed
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onSetViewed(post, !isViewed);
+          }}
+          className="mt-0.5 inline-flex items-center justify-center rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+          aria-label={
+            isViewed ? "Mark post as unviewed" : "Mark post as viewed"
+          }
+          aria-pressed={isViewed}
+        >
+          {isViewed ? (
+            <CircleCheck className="h-4 w-4 text-emerald-400" />
+          ) : (
+            <Circle className="h-4 w-4" />
+          )}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {isViewed
           ? "Viewed - click to mark unviewed"
-          : "Unviewed - click to mark viewed"
-      }
-    >
-      {isViewed ? (
-        <CircleCheck className="h-4 w-4 text-emerald-400" />
-      ) : (
-        <Circle className="h-4 w-4" />
-      )}
-    </button>
+          : "Unviewed - click to mark viewed"}
+      </TooltipContent>
+    </Tooltip>
   );
 
   const peekButton = (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.stopPropagation();
-        onPeekPost(post);
-      }}
-      className="mt-0.5 inline-flex items-center justify-center rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-      aria-label={`Peek saved post: ${post.title}`}
-      title="Peek without marking viewed"
-    >
-      <Eye className="h-4 w-4" />
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onPeekPost(post);
+          }}
+          className="mt-0.5 inline-flex items-center justify-center rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+          aria-label={`Peek saved post: ${post.title}`}
+        >
+          <Eye className="h-4 w-4" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>Peek without marking viewed</TooltipContent>
+    </Tooltip>
   );
 
   return (

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { IPC } from "../../../shared/ipc-types";
@@ -56,6 +56,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  PencilLine,
 } from "lucide-react";
 import { SavedTimeLabel } from "../components/SavedTimeLabel";
 import { toRedditPostUrl } from "../lib/utils";
@@ -67,6 +68,130 @@ import {
   getManagedTagSuggestions,
   normalizeTags,
 } from "../modules/saved-posts/tag-utils";
+import { tokenizeSavedPostBody } from "../modules/saved-posts/body-display";
+
+function SavedPostBody({ body }: { body: string }): React.ReactElement {
+  const tokens = useMemo(() => tokenizeSavedPostBody(body), [body]);
+  return (
+    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">
+      {tokens.map((token, index) => {
+        if (token.type === "hidden") {
+          return <span key={index} aria-hidden="true" className="hidden">{token.value}</span>;
+        }
+        if (token.type === "url") {
+          return (
+            <button
+              key={index}
+              type="button"
+              className="text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
+              aria-label={`Open link: ${token.value}`}
+              onClick={() => {
+                window.api.invoke(IPC.SHELL_OPEN_EXTERNAL, token.value).catch((err) => {
+                  toast.error(err instanceof Error ? err.message : "Failed to open link.");
+                });
+              }}
+            >
+              {token.value}
+            </button>
+          );
+        }
+        return <React.Fragment key={index}>{token.value}</React.Fragment>;
+      })}
+    </p>
+  );
+}
+
+function SavedPostInlineNote({
+  post,
+  onUpdate,
+}: {
+  post: SavedPost;
+  onUpdate: () => Promise<void>;
+}): React.ReactElement {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(post.note ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (editing) textareaRef.current?.focus();
+  }, [editing]);
+  const closeEditor = (): void => {
+    if (saving) return;
+    setEditing(false);
+    setDraft(post.note ?? "");
+    setError(null);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  };
+  const saveNote = async (): Promise<void> => {
+    if (saving) return;
+    const trimmed = draft.trim();
+    setSaving(true);
+    setError(null);
+    try {
+      const result = (await window.api.invoke(
+        IPC.REDDIT_UPDATE_SAVED_POST_NOTE,
+        post.post_id,
+        trimmed || null,
+      )) as IpcMutationResult;
+      if (!result.ok) {
+        setError("Could not save note. Try again.");
+        requestAnimationFrame(() => textareaRef.current?.focus());
+        return;
+      }
+      await onUpdate();
+      setEditing(false);
+      setDraft(trimmed);
+      requestAnimationFrame(() => triggerRef.current?.focus());
+    } catch {
+      setError("Could not save note. Try again.");
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-1 min-w-0">
+      {editing ? (
+        <div className="rounded-md border-l-2 border-primary/50 bg-muted/30 p-2 space-y-2">
+          <label className="sr-only" htmlFor={`saved-note-${post.post_id}`}>Note for {post.title}</label>
+          <textarea
+            ref={textareaRef}
+            id={`saved-note-${post.post_id}`}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); closeEditor(); } }}
+            disabled={saving}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `saved-note-error-${post.post_id}` : undefined}
+            rows={3}
+            className="w-full min-w-0 resize-y rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          />
+          {error && <p id={`saved-note-error-${post.post_id}`} role="alert" className="text-sm text-destructive">{error}</p>}
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => void saveNote()} disabled={saving} className="rounded px-2 py-1 text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">{saving ? "Saving…" : "Save note"}</button>
+            <button type="button" onClick={closeEditor} disabled={saving} className="rounded px-2 py-1 text-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">Cancel</button>
+            {saving && <span role="status" aria-live="polite" className="text-sm text-muted-foreground">Saving…</span>}
+          </div>
+        </div>
+      ) : (
+        <div className={post.note ? "flex items-start gap-2 rounded-md border-l-2 border-primary/50 bg-muted/30 p-2" : ""}>
+          {post.note ? <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs text-muted-foreground italic"><span className="font-medium not-italic">Note: </span>{post.note}</p> : null}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button ref={triggerRef} type="button" onClick={() => { setDraft(post.note ?? ""); setEditing(true); setError(null); }} className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={post.note ? "Edit note" : "Add note"}>
+                {post.note ? <PencilLine className="h-3.5 w-3.5" /> : "Add note"}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{post.note ? "Edit note" : "Add note"}</TooltipContent>
+          </Tooltip>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function PostTagEditor({
   post,
@@ -573,8 +698,9 @@ function SavedPostsContent(): React.ReactElement {
   };
 
   const handleSavedPostMutation = useCallback(async (): Promise<void> => {
+    await refetch();
     refreshAnalytics({ silent: true });
-  }, [refreshAnalytics]);
+  }, [refetch, refreshAnalytics]);
 
   return (
     <div className="flex flex-col h-full px-6 py-4">
@@ -879,26 +1005,25 @@ function SavedPostsContent(): React.ReactElement {
               >
                 {({ onContextMenu, trigger, peekButton, viewedToggle }) => (
                   <div
-                    className={`flex items-start gap-3 py-3 px-3 rounded-md border-b last:border-0 ${selectedPostIds.has(post.post_id) ? "bg-primary/10" : "hover:bg-muted/50"}`}
+                    className={`flex items-start gap-3 py-3 px-3 rounded-md border-b last:border-0 ${selectedPostIds.has(post.post_id) ? "bg-primary/10" : post.viewed_at ? "bg-muted/20 hover:bg-muted/40" : "hover:bg-muted/50"}`}
                     onContextMenu={onContextMenu}
                   >
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 rounded border-border cursor-pointer accent-primary mt-1 shrink-0"
-                      checked={selectedPostIds.has(post.post_id)}
-                      onChange={() => {
-                        setSelectedPostIds((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(post.post_id)) {
-                            next.delete(post.post_id);
-                          } else {
-                            next.add(post.post_id);
-                          }
-                          return next;
-                        });
-                      }}
-                      aria-label={`Select post: ${post.title}`}
-                    />
+                    <label className="mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center" aria-label={`Select post: ${post.title}`}>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 cursor-pointer rounded border-input bg-background accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        checked={selectedPostIds.has(post.post_id)}
+                        onChange={() => {
+                          setSelectedPostIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(post.post_id)) next.delete(post.post_id);
+                            else next.add(post.post_id);
+                            return next;
+                          });
+                        }}
+                        aria-label={`Select post: ${post.title}`}
+                      />
+                    </label>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
                         <Badge variant="outline" className="text-xs shrink-0">
@@ -961,16 +1086,8 @@ function SavedPostsContent(): React.ReactElement {
                       >
                         {post.title}
                       </button>
-                      {post.body && (
-                        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                          {post.body}
-                        </p>
-                      )}
-                      {post.note && (
-                        <p className="text-xs text-muted-foreground italic mt-1 line-clamp-2">
-                          <span className="font-medium not-italic">Note: </span>{post.note}
-                        </p>
-                      )}
+                      {post.body && <SavedPostBody body={post.body} />}
+                      <SavedPostInlineNote post={post} onUpdate={handleSavedPostMutation} />
                       <div className="mt-1.5">
                         <PostTagEditor
                           post={post}

@@ -554,6 +554,131 @@ try {
           exact: true,
         })
         .waitFor({ state: "visible" });
+
+      const savedTitle = "Synthetic saved post with notes";
+      const selectedLabel = `Select post: ${savedTitle}`;
+      const checkbox = page.getByRole("checkbox", {
+        name: selectedLabel,
+        exact: true,
+      });
+      const savedPostCard = checkbox.locator("xpath=../..");
+      await checkbox.focus();
+      assert(
+        await checkbox.evaluate((element) => element === document.activeElement),
+        "Saved post checkbox did not receive keyboard focus",
+      );
+      await page.keyboard.press("Space");
+      assert(await checkbox.isChecked(), "Space did not select the saved post");
+      await page.keyboard.press("Space");
+      assert(!(await checkbox.isChecked()), "Space did not clear saved post selection");
+
+      await page.evaluate(() => {
+        window.__rendererBrowserFixtures.savedPosts[0].body =
+          "Open https://example.com/story. Photo pic.twitter.com/hidden123 remains hidden.";
+      });
+      const search = page.getByRole("textbox", { name: /search posts/i });
+      await search.fill("Synthetic reference guide");
+      await search.fill("");
+      await page.getByText(savedTitle, { exact: true }).waitFor({ state: "visible" });
+      await page.getByRole("button", { name: "Open link: https://example.com/story", exact: true }).click();
+      assert(
+        !(await page.locator("body").innerText()).includes("pic.twitter.com/hidden123"),
+        "Photo token remained visible in saved post body",
+      );
+      assert(
+        await page.evaluate(() => window.__rendererBrowserCalls.some((call) =>
+          call.channel === "shell:openExternal" && call.args[0] === "https://example.com/story",
+        )),
+        "Body link did not invoke shell:openExternal with the URL",
+      );
+      const viewed = savedPostCard.getByRole("button", { name: "Mark post as unviewed", exact: true });
+      await viewed.click();
+      assert(
+        await page.evaluate(() => window.__rendererBrowserCalls.some((call) =>
+          call.channel === "reddit:setSavedPostViewed" && call.args[0] === "pn_dev_fixture_saved_read" && call.args[1] === false,
+        )),
+        "Viewed toggle did not invoke the saved-post viewed mutation",
+      );
+      await search.fill("Synthetic reference guide");
+      await search.fill("");
+      assert(
+        await page.getByRole("checkbox", { name: selectedLabel, exact: true }).locator("xpath=../..").getByRole("button", { name: "Mark post as viewed", exact: true }).getAttribute("aria-pressed") === "false",
+        "Viewed toggle state was not reflected after reloading fixture data",
+      );
+
+      const editNote = page.getByRole("button", { name: "Edit note", exact: true }).first();
+      await editNote.focus();
+      await page.keyboard.press("Enter");
+      const noteField = page.getByRole("textbox", { name: `Note for ${savedTitle}`, exact: true });
+      await noteField.waitFor({ state: "visible" });
+      assert(
+        await noteField.evaluate((element) => element === document.activeElement),
+        "Opening note editor did not focus its labeled field",
+      );
+      await noteField.fill("Draft to discard");
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Edit note");
+      assert(
+        await page.getByRole("button", { name: "Edit note", exact: true }).first().evaluate((element) => element === document.activeElement),
+        "Cancel did not restore focus to the note trigger",
+      );
+      assert(
+        await page.getByText("Note: Synthetic note: revisit this example.", { exact: true }).isVisible(),
+        "Cancel did not restore the saved note",
+      );
+
+      await page.getByRole("button", { name: "Edit note", exact: true }).first().click();
+      const escapeField = page.getByRole("textbox", { name: `Note for ${savedTitle}`, exact: true });
+      await escapeField.fill("Escape draft to discard");
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Edit note");
+      assert(
+        await page.getByRole("button", { name: "Edit note", exact: true }).first().evaluate((element) => element === document.activeElement),
+        "Escape did not restore focus to the note trigger",
+      );
+      assert(
+        await page.getByText("Note: Synthetic note: revisit this example.", { exact: true }).isVisible(),
+        "Escape did not discard the draft",
+      );
+
+      await page.getByRole("button", { name: "Edit note", exact: true }).first().click();
+      const retryField = page.getByRole("textbox", { name: `Note for ${savedTitle}`, exact: true });
+      await retryField.fill("Updated from browser scenario");
+      await page.evaluate(() => window.__rendererBrowserFailNextSavedPostMutation());
+      await page.getByRole("button", { name: "Save note", exact: true }).click();
+      await page.getByRole("alert").getByText("Could not save note. Try again.", { exact: true }).waitFor();
+      assert(
+        (await retryField.inputValue()) === "Updated from browser scenario",
+        "Failed note save discarded the user's draft",
+      );
+      await page.waitForFunction((field) => document.activeElement === field, await retryField.elementHandle());
+      assert(
+        await retryField.evaluate((element) => element === document.activeElement),
+        "Failed note save did not return focus to the editor",
+      );
+      await page.getByRole("button", { name: "Save note", exact: true }).click();
+      await page.getByText("Note: Updated from browser scenario", { exact: true }).waitFor();
+      assert(
+        await page.evaluate(() => window.__rendererBrowserCalls.some((call) =>
+          call.channel === "reddit:updateSavedPostNote" && call.args[0] === "pn_dev_fixture_saved_read" && call.args[1] === "Updated from browser scenario",
+        )),
+        "Save note did not submit the edited note through the existing IPC",
+      );
+
+      await page.getByRole("button", { name: "Edit note", exact: true }).first().click();
+      const clearField = page.getByRole("textbox", { name: `Note for ${savedTitle}`, exact: true });
+      await clearField.fill("   ");
+      await page.evaluate(() => window.__rendererBrowserDelayNextSavedPostNote(250));
+      await page.getByRole("button", { name: "Save note", exact: true }).click();
+      await page.getByRole("status").getByText("Saving…", { exact: true }).waitFor();
+      await page.waitForFunction(() => [...document.querySelectorAll("button")].some((button) => button.textContent.trim() === "Saving…" && button.disabled));
+      await clearField.waitFor({ state: "hidden" });
+      assert(
+        await page.evaluate(() => window.__rendererBrowserCalls.some((call) =>
+          call.channel === "reddit:updateSavedPostNote" && call.args[0] === "pn_dev_fixture_saved_read" && call.args[1] === null,
+        )),
+        "Clearing the note did not save null through the existing IPC",
+      );
     }
     const screenshot = path.join(
       artifactDir,
