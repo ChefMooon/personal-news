@@ -57,6 +57,7 @@ import {
   Eye,
   EyeOff,
   PencilLine,
+  StickyNote,
 } from "lucide-react";
 import { SavedTimeLabel } from "../components/SavedTimeLabel";
 import { toRedditPostUrl } from "../lib/utils";
@@ -155,7 +156,7 @@ function SavedPostInlineNote({
   return (
     <div className="mt-1 min-w-0">
       {editing ? (
-        <div className="rounded-md border-l-2 border-primary/50 bg-muted/30 p-2 space-y-2">
+        <div className="rounded-md border border-input bg-muted/30 p-2 space-y-2">
           <label className="sr-only" htmlFor={`saved-note-${post.post_id}`}>Note for {post.title}</label>
           <textarea
             ref={textareaRef}
@@ -177,8 +178,14 @@ function SavedPostInlineNote({
           </div>
         </div>
       ) : (
-        <div className={post.note ? "flex items-start gap-2 rounded-md border-l-2 border-primary/50 bg-muted/30 p-2" : ""}>
-          {post.note ? <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs text-muted-foreground italic"><span className="font-medium not-italic">Note: </span>{post.note}</p> : null}
+        <div className={post.note ? "flex items-start gap-2 rounded-md bg-muted/40 px-2.5 py-1.5" : ""}>
+          {post.note ? (
+            <p className="flex min-w-0 flex-1 items-start gap-1.5 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+              <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="sr-only">Note: </span>
+              <span className="min-w-0">{post.note}</span>
+            </p>
+          ) : null}
           <Tooltip>
             <TooltipTrigger asChild>
               <button ref={triggerRef} type="button" onClick={() => { setDraft(post.note ?? ""); setEditing(true); setError(null); }} className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={post.note ? "Edit note" : "Add note"}>
