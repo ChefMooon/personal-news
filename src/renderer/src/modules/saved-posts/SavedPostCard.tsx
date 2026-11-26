@@ -1,7 +1,7 @@
 import React from "react";
 import { Badge } from "../../components/ui/badge";
 import { ArrowUp, Clock } from "lucide-react";
-import { RelativeTime } from "../../components/RelativeTime";
+import { SavedTimeLabel } from "../../components/SavedTimeLabel";
 import { type SavedPost } from "../../../../shared/ipc-types";
 import { SavedPostItemActions } from "./SavedPostItemActions";
 import { SAVED_POST_SOURCE_LABELS } from "./saved-posts-constants";
@@ -149,10 +149,12 @@ export function SavedPostCard({
               )}
               <div
                 className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-muted/60 text-foreground/80 whitespace-nowrap"
-                title={new Date(post.saved_at * 1000).toLocaleString()}
               >
                 <Clock className="h-3 w-3" />
-                <span><RelativeTime unixTimestamp={post.saved_at} /></span>
+                <SavedTimeLabel
+                  unixTimestamp={post.saved_at}
+                  focusable={false}
+                />
               </div>
             </div>
           </button>

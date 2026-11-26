@@ -57,7 +57,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { RelativeTime } from "../components/RelativeTime";
+import { SavedTimeLabel } from "../components/SavedTimeLabel";
 import { toRedditPostUrl } from "../lib/utils";
 import {
   getNtfyWarningVisibilityState,
@@ -929,9 +929,10 @@ function SavedPostsContent(): React.ReactElement {
                             {post.score} pts
                           </span>
                         )}
-                        <span className="text-xs text-muted-foreground">
-                          <RelativeTime unixTimestamp={post.saved_at} />
-                        </span>
+                        <SavedTimeLabel
+                          unixTimestamp={post.saved_at}
+                          className="text-xs text-muted-foreground"
+                        />
                       </div>
                       <button
                         type="button"
