@@ -20,12 +20,12 @@ import {
   getScore,
   getFirstDifferentGame,
   outcomeClasses,
-  getTeamMeta,
   getTodayGameDisplayData,
   getTodayBadgeClasses,
   getTodayDotClasses,
 } from "./team-display-utils";
 import { formatVenueLine, getLeagueCountry } from "./location-display";
+import { TrackedTeamMeta } from "./TrackedTeamMeta";
 
 function TodayGameCard({
   team,
@@ -82,7 +82,11 @@ function TodayGameCard({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold">{team.name}</p>
           <p className="text-xs text-muted-foreground">
-            {getTeamMeta(team, leaguesById, showSportLabels)}
+            <TrackedTeamMeta
+              team={team}
+              leaguesById={leaguesById}
+              showSportLabels={showSportLabels}
+            />
           </p>
         </div>
         <div
@@ -294,7 +298,11 @@ function TodayRestingRow({
           {team.name}
         </p>
         <p className="truncate text-[11px] text-muted-foreground">
-          {getTeamMeta(team, leaguesById, showSportLabels)}
+          <TrackedTeamMeta
+            team={team}
+            leaguesById={leaguesById}
+            showSportLabels={showSportLabels}
+          />
         </p>
         <p className="text-xs text-muted-foreground">
           {nextGame ? (
@@ -369,7 +377,11 @@ function NoGameTodayCarousel({
             {team.name}
           </p>
           <p className="truncate text-[10px] text-muted-foreground">
-            {getTeamMeta(team, leaguesById, showSportLabels)}
+            <TrackedTeamMeta
+              team={team}
+              leaguesById={leaguesById}
+              showSportLabels={showSportLabels}
+            />
           </p>
         </div>
       </div>

@@ -1,6 +1,9 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { SportLeague, TrackedTeam } from "../../../../shared/ipc-types";
 import { getLeagueLabel, getTrackedTeamMeta } from "./league-display";
+import { TrackedTeamMeta } from "./TrackedTeamMeta";
 
 function makeLeague(name: string): SportLeague {
   return {
@@ -62,5 +65,19 @@ describe("getLeagueLabel", () => {
 describe("getTrackedTeamMeta", () => {
   it("shows a missing league's sport label only once", () => {
     expect(getTrackedTeamMeta(makeTeam(), {}, true)).toBe("Baseball");
+  });
+
+  it("prepends the sport icon while preserving compact sport and league text", () => {
+    const team = { ...makeTeam(), sport: "Ice Hockey", leagueId: "nhl-1" };
+    const markup = renderToStaticMarkup(
+      React.createElement(TrackedTeamMeta, {
+        team,
+        leaguesById: { "Ice Hockey:nhl-1": makeLeague("NHL") },
+        showSportLabels: true,
+      }),
+    );
+
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).toContain("Hockey · NHL");
   });
 });

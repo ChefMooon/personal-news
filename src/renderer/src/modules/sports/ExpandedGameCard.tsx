@@ -15,6 +15,7 @@ import {
 import { formatEventDateTime } from "./page-utils";
 import { TeamAvatar } from "./TeamAvatar";
 import { isLiveStatus } from "./utils";
+import { SportLabel } from "./SportLabel";
 
 function mergeDetailWithEvent(
   detail: SportEventDetail,
@@ -218,9 +219,7 @@ export function ExpandedGameCard({
             >
               {live ? "Live details" : "Game details"}
             </Badge>
-            <span className="text-xs text-muted-foreground">
-              {resolvedDetail.sport}
-            </span>
+            <SportLabel sport={resolvedDetail.sport} size="default" />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">

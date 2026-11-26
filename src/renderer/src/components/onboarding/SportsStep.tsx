@@ -8,6 +8,7 @@ import {
 import {
   DEFAULT_SPORT,
   SPORTS_OPTIONS,
+  getSportLabel,
   type SupportedSport,
 } from "../../../../shared/sports";
 import { Button } from "../ui/button";
@@ -188,7 +189,9 @@ export function SportsStep({ onNext }: SportsStepProps): React.ReactElement {
             {teams.map((team) => (
               <li key={team.teamId}>
                 {team.name}{" "}
-                <span className="text-muted-foreground">({team.sport})</span>
+                <span className="text-muted-foreground">
+                  ({getSportLabel(team.sport)})
+                </span>
               </li>
             ))}
           </ul>

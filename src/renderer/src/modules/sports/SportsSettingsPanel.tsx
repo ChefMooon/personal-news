@@ -9,6 +9,7 @@ import {
 } from "../../components/ui/select";
 import type { SportsViewConfig } from "../../../../shared/ipc-types";
 import { SPORTS_WIDGET_OPTIONS } from "../../../../shared/sports";
+import { SportIcon } from "./SportLabel";
 
 export function SportsSettingsPanel({
   config,
@@ -36,12 +37,29 @@ export function SportsSettingsPanel({
           onValueChange={(value) => setConfig({ ...config, sport: value })}
         >
           <SelectTrigger className="h-9">
-            <SelectValue />
+            <SelectValue>
+              <span className="flex items-center gap-2">
+                {config.sport === "all" ? null : (
+                  <SportIcon
+                    sport={config.sport}
+                    className="h-4 w-4 shrink-0"
+                  />
+                )}
+                {SPORTS_WIDGET_OPTIONS.find(
+                  (sport) => sport.id === config.sport,
+                )?.label ?? config.sport}
+              </span>
+            </SelectValue>
           </SelectTrigger>
           <SelectContent align="start" side="bottom">
             {SPORTS_WIDGET_OPTIONS.map((sport) => (
               <SelectItem key={sport.id} value={sport.id}>
-                {sport.label}
+                <span className="flex items-center gap-2">
+                  {sport.id === "all" ? null : (
+                    <SportIcon sport={sport.id} className="h-4 w-4 shrink-0" />
+                  )}
+                  {sport.label}
+                </span>
               </SelectItem>
             ))}
           </SelectContent>

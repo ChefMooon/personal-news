@@ -3,7 +3,6 @@ import {
   getLocalDateKey,
   isSportEventOnLocalDate,
 } from "../../../../shared/sports-event-utils";
-import { getTrackedTeamMeta, type LeaguesById } from "./league-display";
 import {
   getGamePhase,
   getGamePhaseBadgeClasses,
@@ -237,14 +236,6 @@ export function outcomeClasses(outcome: "W" | "L" | "T" | null): {
     bg: "bg-muted/30",
     border: "border-muted",
   };
-}
-
-export function getTeamMeta(
-  team: TrackedTeam,
-  leaguesById: LeaguesById,
-  showSportLabels: boolean,
-): string {
-  return getTrackedTeamMeta(team, leaguesById, showSportLabels);
 }
 
 type TodayGameDisplayData = {

@@ -49,6 +49,7 @@ import {
   type SupportedSport,
 } from "../../../../shared/sports";
 import { getLeagueKey, getTrackedTeamMeta } from "./league-display";
+import { SportIcon } from "./SportLabel";
 import { SyncButton } from "../../components/ui/sync-button";
 import { useSyncButton } from "../../hooks/useSyncState";
 import { formatStoppedNote, sportsBadgeKey, sportsKey, type SyncCancelFields } from "../../../../shared/sync";
@@ -526,12 +527,25 @@ export function SportsSettingsTab(): React.ReactElement {
             onValueChange={(value) => setSelectedSport(value as SupportedSport)}
           >
             <SelectTrigger className="h-9">
-              <SelectValue />
+              <SelectValue>
+                <span className="flex items-center gap-2">
+                  {selectedSport ? (
+                    <SportIcon
+                      sport={selectedSport}
+                      className="h-4 w-4 shrink-0"
+                    />
+                  ) : null}
+                  {getSportLabel(selectedSport)}
+                </span>
+              </SelectValue>
             </SelectTrigger>
             <SelectContent align="start" side="bottom">
               {SPORTS_OPTIONS.map((sport) => (
                 <SelectItem key={sport.id} value={sport.id}>
-                  {sport.label}
+                  <span className="flex items-center gap-2">
+                    <SportIcon sport={sport.id} className="h-4 w-4 shrink-0" />
+                    {sport.label}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>

@@ -19,6 +19,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { getSportLabel } from "../../../../shared/sports";
 import { cn } from "../../lib/utils";
+import { SportIcon } from "./SportLabel";
 
 function SortableSportPill({ sport }: { sport: string }): React.ReactElement {
   const {
@@ -48,6 +49,7 @@ function SortableSportPill({ sport }: { sport: string }): React.ReactElement {
       aria-label={`Reorder ${getSportLabel(sport)}`}
     >
       <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
+      <SportIcon sport={sport} className="h-3.5 w-3.5 text-muted-foreground" />
       {getSportLabel(sport)}
     </button>
   );

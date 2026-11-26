@@ -53,48 +53,48 @@ To blend cleanly with `lucide-react` icons across light and dark themes:
 ## Update Checklist (When Custom SVGs Are Ready)
 
 ### 1. Add Custom SVG Components & Shared Helper
-- [ ] Add the custom SVG icon components (e.g. `src/renderer/src/modules/sports/sport-icons.tsx` or `src/renderer/src/components/icons/sports/`).
-- [ ] Update `src/renderer/src/modules/sports/SportLabel.tsx`:
+- [x] Add the custom SVG icon components (e.g. `src/renderer/src/modules/sports/sport-icons.tsx` or `src/renderer/src/components/icons/sports/`).
+- [x] Update `src/renderer/src/modules/sports/SportLabel.tsx`:
   - Replace the Lucide stand-ins (`CircleDot`, `Dribbble`, `Snowflake`) in `SPORT_ICONS` with the custom SVG components.
   - Export a reusable `<SportIcon sport={sport} className={...} />` component alongside `<SportLabel />`.
   - Render `getSportLabel(sport)` (instead of raw `sport`) for the visible text and `title` attribute so `"Ice Hockey"` displays as `"Hockey"`.
-- [ ] Update unit tests in `src/renderer/src/modules/sports/__tests__/game-card-utils.test.ts` (and any affected widget tests) to cover `"Hockey"` display text and the custom SVG icons.
+- [x] Update unit tests in `src/renderer/src/modules/sports/__tests__/game-card-utils.test.ts` (and any affected widget tests) to cover `"Hockey"` display text and the custom SVG icons.
 
 ### 2. Sports Widget Surfaces
-- [ ] **Small / Compact view** (`src/renderer/src/modules/sports/CompactSportsView.tsx`, ~L166): Already uses `<SportLabel size="compact" />` — verify visually once `SportLabel` is updated.
-- [ ] **Featured Next Game** (`src/renderer/src/modules/sports/FeaturedNextGame.tsx`, ~L111): Already uses `<SportLabel />` — verify visually.
-- [ ] **Medium / Large Live Game view** (`src/renderer/src/modules/sports/MediumLiveGameView.tsx`, ~L240): Already uses `<SportLabel />` — verify visually.
-- [ ] **All Games view** (`src/renderer/src/modules/sports/AllGamesView.tsx`, ~L173–177 and ~L217–221):
+- [x] **Small / Compact view** (`src/renderer/src/modules/sports/CompactSportsView.tsx`, ~L166): Already uses `<SportLabel size="compact" />` — verify visually once `SportLabel` is updated.
+- [x] **Featured Next Game** (`src/renderer/src/modules/sports/FeaturedNextGame.tsx`, ~L111): Already uses `<SportLabel />` — verify visually.
+- [x] **Medium / Large Live Game view** (`src/renderer/src/modules/sports/MediumLiveGameView.tsx`, ~L240): Already uses `<SportLabel />` — verify visually.
+- [x] **All Games view** (`src/renderer/src/modules/sports/AllGamesView.tsx`, ~L173–177 and ~L217–221):
   - Replace plain text sport label in the "Next up" fallback card with `<SportLabel size="compact" />` (when `showSportLabels` is true).
   - Replace text-only `<Badge variant="outline">` in league headers with `<SportLabel size="compact" />` (when `showSportLabels` is true).
-- [ ] **My Teams view** (`src/renderer/src/modules/sports/TodayTeamsView.tsx`, `TeamCards.tsx`, `league-display.ts`):
+- [x] **My Teams view** (`src/renderer/src/modules/sports/TodayTeamsView.tsx`, `TeamCards.tsx`, `league-display.ts`):
   - Decide whether to keep compact `"Hockey · NHL"` text or prepend `<SportIcon className="h-3 w-3" />` when `showSportLabels` is true.
-- [ ] **Widget Settings Panel** (`src/renderer/src/modules/sports/SportsSettingsPanel.tsx`):
+- [x] **Widget Settings Panel** (`src/renderer/src/modules/sports/SportsSettingsPanel.tsx`):
   - Optional: add `<SportIcon />` inside the sport selector items (keep `All Sports` using `Trophy` or no icon).
 
 ### 3. Standalone Sports Page Surfaces
-- [ ] **Sport section headers** (`src/renderer/src/routes/Sports.tsx`, ~L438–440):
+- [x] **Sport section headers** (`src/renderer/src/routes/Sports.tsx`, ~L438–440):
   - Add `<SportIcon sport={sport} className="h-5 w-5 text-muted-foreground" />` alongside `<h2>{getSportLabel(sport)}</h2>`.
-- [ ] **Today's Games Strip** (`src/renderer/src/modules/sports/TodayGamesStrip.tsx`):
+- [x] **Today's Games Strip** (`src/renderer/src/modules/sports/TodayGamesStrip.tsx`):
   - Collapsed bar (~L252–257): Replace text-only `<Badge>` showing raw `selectedEvent.sport` with `<SportLabel sport={selectedEvent.sport} size="compact" />`.
   - Expanded game cards (~L350–352): Replace plain uppercase `<p>{event.sport}</p>` with `<SportLabel sport={event.sport} size="compact" />` (or `<SportIcon />` + `getSportLabel(event.sport)`).
-- [ ] **Expanded Game Card** (`src/renderer/src/modules/sports/ExpandedGameCard.tsx`, ~L221–223):
+- [x] **Expanded Game Card** (`src/renderer/src/modules/sports/ExpandedGameCard.tsx`, ~L221–223):
   - Replace plain muted `<span>{resolvedDetail.sport}</span>` with `<SportLabel sport={resolvedDetail.sport} size="default" />`.
-- [ ] **Team Stat Card** (`src/renderer/src/modules/sports/TeamStatCard.tsx`, ~L218–225):
+- [x] **Team Stat Card** (`src/renderer/src/modules/sports/TeamStatCard.tsx`, ~L218–225):
   - Change raw `{team.sport}` to `{getSportLabel(team.sport)}` (optional: prepend `<SportIcon />`, though the card already sits inside a sport section).
 
 ### 4. Settings & Onboarding Surfaces
-- [ ] **Sport Order Control** (`src/renderer/src/modules/sports/SportOrderControl.tsx`, ~L50–51):
+- [x] **Sport Order Control** (`src/renderer/src/modules/sports/SportOrderControl.tsx`, ~L50–51):
   - Optional: add `<SportIcon sport={sport} className="h-3.5 w-3.5 text-muted-foreground" />` next to `getSportLabel(sport)` inside each draggable pill.
-- [ ] **Sports Settings Tab** (`src/renderer/src/modules/sports/SportsSettingsTab.tsx`, ~L532–536):
+- [x] **Sports Settings Tab** (`src/renderer/src/modules/sports/SportsSettingsTab.tsx`, ~L532–536):
   - Optional: add `<SportIcon />` to the sport dropdown items.
-- [ ] **Onboarding Sports Step** (`src/renderer/src/components/onboarding/SportsStep.tsx`, ~L191):
+- [x] **Onboarding Sports Step** (`src/renderer/src/components/onboarding/SportsStep.tsx`, ~L191):
   - Change `({team.sport})` in the added teams list to `({getSportLabel(team.sport)})`.
 
 ### 5. Verification After Implementing
-- [ ] Run `npm run typecheck` and focused Vitest tests (`npm test -- src/renderer/src/modules/sports`).
+- [x] Run `npm run typecheck` and focused Vitest tests (`npm test -- src/renderer/src/modules/sports`).
 - [ ] Visually inspect all widget sizes (Small, Medium, Large) and the `/sports` + `/settings?tab=sports` routes in `npm run dev:renderer-browser` (both light and dark themes).
-- [ ] Run `npm run test:renderer-browser` to verify layout and capture updated screenshots.
+- [x] Run `npm run test:renderer-browser` to verify layout and capture updated screenshots.
 
 ---
 

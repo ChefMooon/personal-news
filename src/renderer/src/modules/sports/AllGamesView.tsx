@@ -5,7 +5,7 @@ import {
   getLocalDateKey,
   isSportEventOnLocalDate,
 } from "../../../../shared/sports-event-utils";
-import { getSportLabel } from "../../../../shared/sports";
+import { SportLabel } from "./SportLabel";
 import { GameCard } from "./GameCard";
 import { getLeagueLabel } from "./league-display";
 import { formatVenueLine, getLeagueCountry } from "./location-display";
@@ -171,9 +171,7 @@ export function AllGamesView({
                           </p>
                         ) : null}
                         {showSportLabels ? (
-                          <p className="text-xs text-muted-foreground">
-                            {getSportLabel(game.sport)}
-                          </p>
+                          <SportLabel sport={game.sport} size="compact" />
                         ) : null}
                       </div>
                       <div className="shrink-0 text-right">
@@ -215,9 +213,10 @@ export function AllGamesView({
                 })}
               </h3>
               {showSportLabels ? (
-                <Badge variant="outline">
-                  {getSportLabel(league?.sport ?? leagueEvents[0]?.sport ?? "")}
-                </Badge>
+                <SportLabel
+                  sport={league?.sport ?? leagueEvents[0]?.sport ?? ""}
+                  size="compact"
+                />
               ) : null}
               {league?.country ? (
                 <span className="text-xs text-muted-foreground">

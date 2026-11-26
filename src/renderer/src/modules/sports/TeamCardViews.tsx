@@ -14,7 +14,6 @@ import {
   getOpponent,
   getOutcome,
   getScore,
-  getTeamMeta,
   getTodayBadgeClasses,
   outcomeClasses,
 } from "./team-display-utils";
@@ -25,6 +24,7 @@ import {
   isLiveStatus,
 } from "./utils";
 import { formatVenueLine, getLeagueCountry } from "./location-display";
+import { TrackedTeamMeta } from "./TrackedTeamMeta";
 
 export interface SummarizedTeamCardProps {
   team: TrackedTeam;
@@ -130,7 +130,11 @@ export function SummarizedTeamCard({
               {team.name}
             </span>
             <span className="block truncate text-[11px] text-muted-foreground">
-              {getTeamMeta(team, leaguesById, showSportLabels)}
+              <TrackedTeamMeta
+                team={team}
+                leaguesById={leaguesById}
+                showSportLabels={showSportLabels}
+              />
             </span>
           </div>
           {displayGame ? (
@@ -216,7 +220,11 @@ export function StandardTeamCard({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold">{team.name}</p>
           <p className="text-xs text-muted-foreground">
-            {getTeamMeta(team, leaguesById, showSportLabels)}
+            <TrackedTeamMeta
+              team={team}
+              leaguesById={leaguesById}
+              showSportLabels={showSportLabels}
+            />
           </p>
         </div>
         {displayGame && outcome ? (
@@ -382,7 +390,11 @@ export function DetailedTeamCard({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold">{team.name}</p>
           <p className="text-xs text-muted-foreground">
-            {getTeamMeta(team, leaguesById, showSportLabels)}
+            <TrackedTeamMeta
+              team={team}
+              leaguesById={leaguesById}
+              showSportLabels={showSportLabels}
+            />
           </p>
         </div>
         {streak ? (

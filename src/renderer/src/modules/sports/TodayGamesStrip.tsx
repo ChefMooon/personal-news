@@ -22,6 +22,7 @@ import {
   sortSportsPageEvents,
 } from "./page-utils";
 import { TeamAvatar } from "./TeamAvatar";
+import { SportLabel } from "./SportLabel";
 import { getGamePhase, isLiveStatus } from "./utils";
 
 function TeamChip({
@@ -249,12 +250,7 @@ export function TodayGamesStrip({
         >
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <Badge
-                variant="outline"
-                className="h-5 px-1.5 text-[10px] uppercase tracking-[0.14em]"
-              >
-                {selectedEvent.sport}
-              </Badge>
+              <SportLabel sport={selectedEvent.sport} size="compact" />
               {isLiveStatus(selectedEvent.status) ? (
                 <Badge className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200">
                   Live
@@ -347,9 +343,7 @@ export function TodayGamesStrip({
                             {live ? (
                               <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
                             ) : null}
-                            <p className="truncate text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                              {event.sport}
-                            </p>
+                            <SportLabel sport={event.sport} size="compact" />
                           </div>
                           <p className="mt-2 truncate text-sm font-semibold">
                             {event.awayTeam}

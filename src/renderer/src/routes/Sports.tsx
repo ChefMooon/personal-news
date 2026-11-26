@@ -18,6 +18,7 @@ import {
 } from "../modules/sports/sport-order";
 import { StandingsTable } from "../modules/sports/StandingsTable";
 import { TeamStatCard } from "../modules/sports/TeamStatCard";
+import { SportIcon } from "../modules/sports/SportLabel";
 import { TodayGamesStrip } from "../modules/sports/TodayGamesStrip";
 import { getLeagueKey } from "../modules/sports/league-display";
 import {
@@ -435,7 +436,11 @@ export default function SportsPage(): React.ReactElement {
                 <section key={sport} className="space-y-5">
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
-                      <h2 className="text-xl font-semibold">
+                      <h2 className="flex items-center gap-2 text-xl font-semibold">
+                        <SportIcon
+                          sport={sport}
+                          className="h-5 w-5 text-muted-foreground"
+                        />
                         {getSportLabel(sport)}
                       </h2>
                       <p className="mt-1 text-sm text-muted-foreground">

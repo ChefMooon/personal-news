@@ -1,4 +1,5 @@
 import React from "react";
+import { getSportLabel } from "../../../../shared/sports";
 import { Badge } from "../../components/ui/badge";
 import type {
   SportEvent,
@@ -216,7 +217,7 @@ export function TeamStatCard({
             <div>
               <h3 className="truncate text-base font-semibold">{team.name}</h3>
               <p className="truncate text-xs text-muted-foreground">
-                {team.sport} ·{" "}
+                {getSportLabel(team.sport)} ·{" "}
                 {getLeagueLabel({
                   sport: team.sport,
                   leagueId: team.leagueId,
