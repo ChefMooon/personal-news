@@ -3,7 +3,7 @@
 **Project:** personal-news
 **Status:** Active reference
 **Last Updated:** 2026-03-24 (rev 8)
-**Related Docs:** [PRD.md](./PRD.md) | [data-sources.md](./data-sources.md) | [tech-notes.md](./tech-notes.md)
+**Related Docs:** [PRD.md](./PRD.md) | [data-sources.md](./data-sources.md) | [tech-notes.md](./tech-notes.md) | [sport-icons.md](./sport-icons.md)
 
 ---
 
