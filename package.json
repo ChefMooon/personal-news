@@ -2,6 +2,7 @@
   "name": "personal-news",
   "version": "1.6.2",
   "description": "Personal News Dashboard",
+  "license": "MIT",
   "main": "./out/main/index.js",
   "productName": "Personal News",
   "author": "",
