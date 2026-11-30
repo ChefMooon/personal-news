@@ -4,6 +4,26 @@ This file contains the shared project instructions for coding agents. Check `pac
 
 Use Node.js 22.12 or later and npm 9 or later. See `docs/HOW-TO-RUN.md` for setup and native dependency instructions.
 
+## Vision and Strategy
+
+Read `VISION.md` and `STRATEGY.md` before planning or changing behavior. Check each change against the "aligns" and "resist" rules at the end of `VISION.md`: a change aligns when it adds or improves a user-chosen source or widget, keeps data local, and respects the process boundaries, and it should be resisted when it needs a server, account, or sync, sends telemetry beyond update checks, sends user content to a new third party, weakens renderer isolation, or enables a source by default. `STRATEGY.md` is advisory: it describes current focus and what is deliberately not being done now, and it does not override the vision.
+
+## Documentation Index
+
+- `VISION.md`: purpose, principles, scope, and the aligns / resist rules.
+- `STRATEGY.md`: current focus, bets, and what is not being done now.
+- `README.md`: user-facing overview, install, development commands, and contributing notes.
+- `docs/ARCHITECTURE.md`: process model, repository map, startup, source modules, and data flows.
+- `docs/architecture/`: topic docs for `data-model.md`, `frontend.md`, `ipc.md`, and `ntfy-module.md`.
+- `docs/decisions/`: architecture decision records and their format. Add one for a hard-to-reverse decision.
+- `docs/SECURITY.md`: local storage, network connections, credentials, scripts, and known limits.
+- `docs/ui-ux.md`: UI and UX guidance.
+- `docs/HOW-TO-RUN.md`: source setup, native dependencies, and packaging.
+- `docs/HOW-TO-RELEASE.md`: the release process.
+- `CHANGELOG.md`: release history.
+
+Update the docs a change touches in the same change.
+
 ## Project Structure and Boundaries
 
 Personal News is an Electron desktop application with four main layers:

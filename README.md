@@ -92,10 +92,43 @@ All settings are stored locally in the app. To reconfigure:
 
 → Verify the script path is valid and the file is executable. Check the run history in Script Manager for error output.
 
+## Development
+
+Use Node.js 22.12 or later and npm 9 or later. Source setup, native dependencies, and packaging are in [How to Run, Package, and Release](docs/HOW-TO-RUN.md). The commands below are the `package.json` scripts.
+
+| Command                                                                                                                                                 | What it covers                                                                                | When to run                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `npm run dev`                                                                                                                                           | Starts the app with hot reload in a persistent Development profile                            | While developing                                            |
+| `npm run dev:renderer-browser`                                                                                                                          | Renderer-only preview in a browser at `http://127.0.0.1:4175/` with fixtures and a mocked API | For renderer-only UI work                                   |
+| `npm run typecheck`                                                                                                                                     | Type checks the Node and web TypeScript projects                                              | Before every pull request                                   |
+| `npm run lint:check`                                                                                                                                    | ESLint without fixing (`npm run lint` fixes)                                                  | Before every pull request                                   |
+| `npm test`                                                                                                                                              | Vitest unit tests, run with Electron's Node runtime (`npm run test:watch` watches)            | Before every pull request                                   |
+| `npm run build`                                                                                                                                         | Typecheck plus the Electron Vite production build                                             | Before a pull request that touches the build                |
+| `npm run test:renderer-browser`                                                                                                                         | Headless browser checks of dashboard pages and main routes                                    | After renderer changes                                      |
+| `npm run test:feature-enablement-browser`, `test:onboarding-browser`, `test:sync-cancel-browser`, `test:update-notifications`, `test:whats-new-browser` | Focused headless browser scenarios for those features                                         | After changes to the matching feature                       |
+| `npm run test:local-test-data`                                                                                                                          | Isolated Electron run of the fixture dashboards and fixture lifecycle                         | After changes that cross IPC, persistence, or widget layout |
+| `npm run test:dashboard-drag`, `test:dashboard-edit`, `test:onboarding`, `test:whats-new`                                                               | Interactive Electron scenarios for those behaviors                                            | After changes to the matching behavior                      |
+| `npm run test:sports-provider-resilience`, `test:ntfy-message`, `test:release-scripts`                                                                  | Script-level checks for sports providers, ntfy message parsing, and release scripts           | After changes to those areas                                |
+| `npm run build:win`, `build:mac`, `build:linux`, `build:unpack`                                                                                         | Packaged builds for a platform, or an unpacked directory build                                | When checking packaging locally                             |
+| `npm run verify:production:win`                                                                                                                         | Windows production build smoke verification                                                   | Before a release                                            |
+| `npm run format`                                                                                                                                        | Prettier write across the repository                                                          | When formatting changes are needed                          |
+
+## Contributing
+
+- Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages.
+- Run `npm run typecheck`, `npm run lint:check`, and `npm test` before opening a pull request, plus the browser or Electron scenario that matches your change.
+- Check the change against [VISION.md](VISION.md). It should add or improve a user-chosen source or widget, keep data local, and respect the process boundaries; [STRATEGY.md](STRATEGY.md) shows current priorities.
+- Update the documentation a change touches, including the [architecture docs](docs/ARCHITECTURE.md) and the [changelog](CHANGELOG.md) where relevant.
+- Record hard-to-reverse decisions as a short [decision record](docs/decisions/README.md).
+- Project guidance for coding agents is in [AGENTS.md](AGENTS.md).
+
 ## Documentation
 
+- [Vision](VISION.md): What the project is for and what it will not do
+- [Strategy](STRATEGY.md): Current focus and what is deliberately not being done now
 - [Changelog](CHANGELOG.md): Release history and tracked updates
 - [Architecture](docs/ARCHITECTURE.md): System design and data flows
+- [Decision Records](docs/decisions/README.md): Why hard-to-reverse architecture choices were made
 - [Data Sources Reference](docs/data-sources.md): Detailed configuration for each source
 - [How to Run, Package, and Release](docs/HOW-TO-RUN.md): Source setup, packaging, and the verified Windows pre-release workflow
 - [How to Release](docs/HOW-TO-RELEASE.md): Tag-triggered GitHub release process for Windows builds

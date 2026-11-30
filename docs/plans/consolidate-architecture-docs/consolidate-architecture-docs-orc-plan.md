@@ -41,7 +41,7 @@ Replace the 7-file `docs/architecture/` set (2,695 lines) with one `docs/ARCHITE
 4. **`ipc.md` stops being a per-channel catalog.** Hand-listing about 149 channels will drift again. Rewrite it as: conventions, the trust model (preload, `ipc-policy.ts` allowlists, `guardedIpcMain` sender check, sync channels, harness-only channel), channel groups by prefix with an owning-file column and representative payloads, and "`src/shared/ipc-types.ts` (`IPC` const) is the source of truth for names and types". Target about 250-300 lines. Keep detailed payload tables only for channels whose shape the code confirms. (Open question 1 covers the alternative.)
 5. **`data-model.md`**: drop the "Migration 001" SQL dump (duplicates `001_initial.sql`). Rewrite migration strategy to match `database.ts`. Cover every table from migrations 001-012 (weather, sports, sports team cache, astronomy cache, `ingested_links`, YouTube lifecycle columns, saved-post subreddit/tags and metadata status). Verify column lists against the SQL files, not the old doc.
 6. **`prototype-brief.md` is archived with `git mv` to `docs/archive/prototype-brief.md`.** Its status banner stays, its relative links are fixed to the new location, and its "Current maintained docs" line points to `../ARCHITECTURE.md`.
-7. **No CHANGELOG entry** (not user-visible). No vault, Obsidian or wikilink references anywhere in the written docs (owner rule). When copying text from `docs/data-sources.md`, do not copy its vault-note pointer; the implementer must not edit that file.
+7. **No CHANGELOG entry** (not user-visible). No references to private notes or wikilinks anywhere in the written docs (owner rule). The implementer must not edit `docs/data-sources.md`.
 8. **Do not touch `docs/PRD.md`, `docs/TODO.md` or any reference to them** (another worker owns that). If a doc being rewritten links to them, leave the link untouched and report it.
 9. Verification method: for each claim, cite the code file (path only, no line numbers except where stable) and confirm it with Grep or Read. Remove any claim that cannot be verified. Record removed or corrected claims in the final report.
 
@@ -94,7 +94,7 @@ Target about 250 lines (hard range 220-280). Sections and line budgets:
 7. Storage and profiles (about 25): production, development, harness paths, `PERSONAL_NEWS_DB_PATH` rule, secrets via `safeStorage` (confirm in `settings/store.ts`), link to `scripts/PLAYWRIGHT-HARNESS.md`.
 8. Security summary and known limits (about 15): inert remote content, key never returned to the renderer, unsandboxed scripts, unencrypted SQLite, `sandbox: false`.
 9. Topic docs and related docs index (about 15): links to the four topic docs, `ui-ux.md`, `tech-notes.md`, `SECURITY.md`, `HOW-TO-RUN.md`, and `archive/prototype-brief.md`.
-Header: "Last verified: <date>". No vault, Obsidian or wikilink references. Links to `PRD.md` and `TODO.md` are not added.
+Header: "Last verified: <date>". No private-note or wikilink references. Links to `PRD.md` and `TODO.md` are not added.
 Acceptance: line count 220-280; every file path, channel, table, and module named exists; the six modules match `registerModule` calls; the startup order matches `index.ts`; both deleted files are gone; no relative link is broken (run the link check in P6, or the same script here for this file).
 Checks: `wc -l docs/ARCHITECTURE.md`; link check script (below); prettier check.
 
@@ -108,7 +108,7 @@ Checks: a throwaway link-check script written to the scratchpad (not the repo) t
 - `docs/archive/prototype-brief.md` exists; `docs/architecture/prototype-brief.md`, `overview.md` and `data-sources.md` are gone.
 - No broken links to moved files in live (non-historical) docs.
 - Every claim is verified against the code, and the report lists corrections made (at least: the 48-vs-149 channel gap, the 12 migrations, the 6 modules, the 8 routes, the `start()` lifecycle and `sandbox: false`).
-- No vault, Obsidian or wikilink references added. `PRD.md` and `TODO.md` untouched. Nothing committed.
+- No private-note or wikilink references added. `PRD.md` and `TODO.md` untouched. Nothing committed.
 
 ### Checks (overall)
 `npx prettier --check docs/ARCHITECTURE.md docs/architecture docs/archive README.md`, the link-check script, `git status --short`, and `npm run typecheck` is unnecessary (no code changed). Owner-run: none.
@@ -119,7 +119,7 @@ Skim `docs/ARCHITECTURE.md` once for tone and for anything the owner wants moved
 ### Risks and open questions
 1. **`ipc.md` depth.** Decision 4 swaps the per-channel payload catalog for grouped tables, so it loses the exhaustive payload detail. Alternative: keep and regenerate the full catalog from `ipc-types.ts` (roughly 1,500+ lines, high drift). Recommended: grouped tables.
 2. **Historical plans** under `docs/plans/` keep stale paths in their bodies. Only the "Current maintained docs" banners are retargeted.
-3. `docs/data-sources.md` (top level) contains an owner-vault pointer that violates the new no-vault rule. It is out of this plan's scope; flag it to the owner or coordinator. The implementer must not copy it into any doc.
+3. `docs/data-sources.md` (top level) contained a pointer to private notes that violated the new rule (since fixed). It is out of this plan's scope; flag it to the owner or coordinator. The implementer must not copy it into any doc.
 4. About 250 lines is tight for section 5; if it overflows, trim the provider endpoint lists and rely on the links.
 
 ### ADR candidates
@@ -137,7 +137,7 @@ claude sonnet/medium requested, dispatch ctx_e46e99f72890 (user-specified). Usag
 STATUS done, delegated (P1-P5 sonnet, P6 haiku). Files: ARCHITECTURE.md (238 lines), 4 topic docs rewritten, overview.md and data-sources.md removed, prototype-brief archived, README and initial-brainstorm links fixed. Checks: link check (40 links) and prettier pass on touched docs. Deviations: plan-header link edits in docs/plans/*.md skipped (worker rule forbids docs/plans edits); ntfy-module.md 197 lines vs 150-180; initial-brainstorm.md fails prettier at HEAD. cost: stage=implement harness=claude model=sonnet/medium time=n/a usage=n/a
 
 ### 3. Review (2026-11-30)
-Reviewer: orc-phase-verifier (sonnet/medium). Verdict: passed. 20 claims spot-checked, all held; no vault mentions; links and prettier ok. Open: 6 historical plan banners in docs/plans/*.md still link deleted overview.md/data-sources.md (decision for owner); ntfy-module.md 197 lines vs 150-180. No fixes sent. cost: stage=review harness=claude model=sonnet/medium time=~56s usage=n/a
+Reviewer: orc-phase-verifier (sonnet/medium). Verdict: passed. 20 claims spot-checked, all held; links and prettier ok. Open: 6 historical plan banners in docs/plans/*.md still link deleted overview.md/data-sources.md (decision for owner); ntfy-module.md 197 lines vs 150-180. No fixes sent. cost: stage=review harness=claude model=sonnet/medium time=~56s usage=n/a
 
 ### 4. Wrap-up (2026-11-30)
 Nothing committed; commit decision handed to owner.
