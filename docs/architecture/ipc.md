@@ -1,724 +1,283 @@
 # IPC Channel Registry — Personal News Dashboard
 
 **Project:** personal-news
-**Last Updated:** 2026-03-24 (rev 3)
+**Last verified:** 2026-11-30
+
+`src/shared/ipc-types.ts` (the `IPC` const) is the source of truth for channel names and payload types. This document groups the channels by prefix and records the trust model and ownership. It does not duplicate every payload; read the named interfaces in `ipc-types.ts` for exact shapes.
 
 ---
 
-## 1. Convention
+## 1. Conventions
 
-All renderer-to-main communication uses `ipcRenderer.invoke` / `ipcMain.handle` (request/response, returns a Promise). All main-to-renderer push notifications use `BrowserWindow.webContents.send` / `ipcRenderer.on`.
+- **Invoke channels** (renderer calls, main handles): `ipcRenderer.invoke` / `ipcMain.handle`, returning a Promise. Named `domain:verb` or `domain:verbNoun`.
+- **Push channels** (main sends, renderer listens): `webContents.send` / `ipcRenderer.on`. Named `domain:eventName` (for example `youtube:updated`, `sync:stateChanged`).
+- **Sync bootstrap channels** (preload only): `ipcRenderer.sendSync` / `ipcMain.on`, used before first paint. See section 2.
+- Mutations commonly return `IpcMutationResult` (`{ ok: boolean; error: string | null }`). Long-running refresh channels additionally carry `SyncCancelFields` (`cancelled?`, `progress?`) from `src/shared/sync.ts`.
+- Push events that mean "data changed" usually carry no payload; the renderer re-queries through the matching invoke channel.
+- Channel constants are imported from `src/shared/ipc-types.ts` by main, preload, and renderer. Add new channels there first, then register a handler in main and update the allowlists in `src/main/security/ipc-policy.ts`.
 
-**Invoke channels** (renderer calls, main handles): named `domain:verb` or `domain:verbNoun`.
-**Push channels** (main sends, renderer listens): named `domain:eventName`.
+---
 
-The preload script exposes:
+## 2. Trust Model
+
+### Preload surface
+
+`src/preload/index.ts` exposes one object, `window.api`, through `contextBridge.exposeInMainWorld`. It has two methods:
 
 ```typescript
 window.api = {
-  invoke: (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args),
-  on:     (channel: string, listener: Function) => ipcRenderer.on(channel, (_, ...args) => listener(...args)),
-  off:    (channel: string, listener: Function) => ipcRenderer.removeListener(channel, listener),
+  invoke: (channel: string, ...args: unknown[]) => Promise<unknown>,
+  on: (channel: string, listener: (...args: unknown[]) => void) => () => void, // returns the unsubscribe cleanup
 }
 ```
 
-Type-safe channel definitions live in `src/shared/ipc-types.ts` and are imported by both the preload script and the renderer.
+- `invoke` rejects unless the channel is in `RENDERER_TO_MAIN_CHANNELS`.
+- `on` throws unless the channel is in `MAIN_TO_RENDERER_CHANNELS`. It returns a cleanup function; there is no separate `off`. `contextBridge` proxies function arguments on every crossing, so a later `off(listener)` would never match the registered wrapper.
+- Separately from `window.api`, the preload script calls `ipcRenderer.sendSync` for `settings:getThemeSync` and `settings:getSidebarConfigSync` at load time to apply the theme and sidebar-collapsed state before first paint. These two channels are deliberately excluded from `RENDERER_TO_MAIN_CHANNELS`, so renderer code cannot reach them.
+
+### Allowlists (`src/main/security/ipc-policy.ts`)
+
+- `MAIN_TO_RENDERER_CHANNELS` is an explicit set (section 3).
+- `RENDERER_TO_MAIN_CHANNELS` is computed from `IPC`: every channel whose name matches the prefix pattern below, minus any channel in `MAIN_TO_RENDERER_CHANNELS`, minus the two sync bootstrap channels.
+
+| Allowed prefix                                                         | Notes                                                                                                                                                                         |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `window:`                                                              | Only `minimize`, `toggleMaximize`, `close`, `getState`. `window:stateChanged` is push-only.                                                                                   |
+| `updates:`                                                             | Only `getStatus`, `checkForUpdates`, `installUpdate`, `getPendingWhatsNew`, `getCurrentReleaseNotes`, `acknowledgeWhatsNew`, `simulateStatus`. `updates:status` is push-only. |
+| `weather:`, `astronomy:`, `sports:`, `youtube:`, `reddit:`, `scripts:` | Push channels in these prefixes are excluded by the main-to-renderer set.                                                                                                     |
+| `settings:`                                                            | Excludes the two sync bootstrap channels.                                                                                                                                     |
+| `sync:`                                                                | `cancel` and `getState` are invokable; `sync:stateChanged` is push-only.                                                                                                      |
+| `themes:`, `devTestData:`, `shell:`, `dialog:`                         | `devTestData:updated` is push-only.                                                                                                                                           |
+
+`app:` is not in the renderer-to-main pattern; `app:showTrayHint` is push-only.
+
+### Harness-only channel
+
+`updates:simulateStatus` is excluded from `RENDERER_TO_MAIN_CHANNELS` unless the process was launched with `PERSONAL_NEWS_ELECTRON_HARNESS=1`. The main process also registers its handler only when `isElectronHarnessRun()` is true, which requires an unpackaged build and the same environment variable. In normal runs the channel has neither a preload route nor a handler.
+
+### Sender verification (`src/main/ipc/index.ts`)
+
+All handlers register through `guardedIpcMain`, a wrapper around `ipcMain.handle` / `ipcMain.on`. Each call runs `isTrustedIpcSender`:
+
+- the sender must be the single trusted `webContents` set via `setTrustedIpcWebContents`;
+- the event's frame must be that webContents' main frame;
+- the frame URL must pass `isTrustedRendererUrl`: the packaged `renderer/index.html` file, or the dev-server URL when unpackaged.
+
+Untrusted `invoke` calls throw `Untrusted IPC sender.`. Untrusted sync calls to the two bootstrap channels get a `null` return value (`setSyncIpcRejectionResult`); the preload falls back to default theme and sidebar state.
+
+### Generic settings gate
+
+`settings:get` and `settings:set` accept only keys that pass `isAllowedGenericSettingKey` (a fixed key list plus per-instance `*_view_config:<id>` prefixes), and feature-flag and legacy-boolean keys are value-validated by `isValidGenericSettingValue`. Some keys are readable only in harness mode. Secrets such as the encrypted YouTube API key are never served through the generic channels; use the dedicated `settings:*YouTubeApiKey*` channels.
 
 ---
 
-## 2. YouTube Channels
+## 3. Main-to-Renderer Push Channels
 
-### Invoke — Renderer → Main
+The full `MAIN_TO_RENDERER_CHANNELS` set (17 channels):
 
----
-
-#### `youtube:getChannels`
-
-Returns all configured channels.
-
-- **Args:** none
-- **Returns:** `Channel[]`
-
-```typescript
-interface Channel {
-  channelId: string;
-  name: string;
-  thumbnailUrl: string | null;
-  addedAt: number;       // Unix timestamp
-  enabled: boolean;
-  sortOrder: number;
-}
-```
-
----
-
-#### `youtube:addChannel`
-
-Adds a new channel. Resolves the channel ID if a URL was provided, fetches channel metadata via `channels.list`, runs an initial `videos.list` for the RSS feed's current content, and upserts into `yt_channels` and `yt_videos`.
-
-- **Args:** `[channelIdOrUrl: string]`
-- **Returns:** `Channel` (the newly added channel)
-- **Throws:** `{ code: 'NO_API_KEY' | 'CHANNEL_NOT_FOUND' | 'API_ERROR', message: string }`
+| Channel                       | Sender                                | Payload                           |
+| ----------------------------- | ------------------------------------- | --------------------------------- |
+| `app:showTrayHint`            | `src/main/index.ts`                   | none                              |
+| `window:stateChanged`         | `src/main/index.ts`                   | `WindowState`                     |
+| `updates:status`              | `src/main/ipc/index.ts`               | `UpdateStatusEvent`               |
+| `weather:updated`             | `src/main/sources/weather/index.ts`   | none                              |
+| `astronomy:updated`           | `src/main/sources/astronomy/index.ts` | object with `locationIds`         |
+| `sports:dataUpdated`          | `src/main/sources/sports/index.ts`    | `SportsDataUpdatedEvent`          |
+| `sports:fetchWarning`         | `src/main/sources/sports/index.ts`    | `SportsDataFetchWarningEvent`     |
+| `youtube:updated`             | `src/main/ipc/index.ts`               | none                              |
+| `youtube:videoWatchedChanged` | `src/main/ipc/index.ts`               | `YoutubeVideoWatchedChangedEvent` |
+| `reddit:updated`              | `src/main/ipc/index.ts`               | none                              |
+| `reddit:digestViewedChanged`  | `src/main/ipc/index.ts`               | `DigestViewedChangedEvent`        |
+| `reddit:ntfyIngestComplete`   | `src/main/sources/reddit/index.ts`    | `NtfyIngestCompleteEvent`         |
+| `scripts:output`              | `src/main/ipc/index.ts`               | `ScriptOutputChunk`               |
+| `scripts:runComplete`         | `src/main/ipc/index.ts`               | `ScriptRunCompleteEvent`          |
+| `scripts:updated`             | `src/main/ipc/index.ts`               | none                              |
+| `devTestData:updated`         | `src/main/ipc/index.ts`               | none                              |
+| `sync:stateChanged`           | `src/main/sync/electron-bridge.ts`    | `SyncStateSnapshot`               |
 
 ---
 
-#### `youtube:removeChannel`
+## 4. Channel Groups (Renderer to Main)
 
-Permanently removes a channel and all its cached videos.
+Handlers live in `src/main/ipc/index.ts` (`registerIpcHandlers`) unless a different owner is named. Payloads are shown only where `ipc-types.ts` or the handler confirms them.
 
-- **Args:** `[channelId: string]`
-- **Returns:** `{ ok: true }`
+### 4.1 `window:`
 
----
+| Channel                 | Purpose                      | Returns                                                   |
+| ----------------------- | ---------------------------- | --------------------------------------------------------- |
+| `window:minimize`       | Minimize the sender's window | void                                                      |
+| `window:toggleMaximize` | Toggle maximize/restore      | void                                                      |
+| `window:close`          | Close the sender's window    | void                                                      |
+| `window:getState`       | Current window state         | `WindowState` (`platform`, `isMaximized`, `isFullScreen`) |
 
-#### `youtube:setChannelEnabled`
+### 4.2 `updates:`
 
-Toggles a channel's enabled state on the dashboard.
+| Channel                          | Purpose                                                    | Returns                                                       |
+| -------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------- |
+| `updates:getStatus`              | Latest cached update status                                | `UpdateStatusEvent`                                           |
+| `updates:checkForUpdates`        | Trigger an update check (delegates to the updater service) | `IpcMutationResult`                                           |
+| `updates:installUpdate`          | Install a downloaded update and restart                    | `IpcMutationResult`                                           |
+| `updates:getPendingWhatsNew`     | Release notes not yet acknowledged                         | `WhatsNewPayload \| null`                                     |
+| `updates:getCurrentReleaseNotes` | Release notes for the running version                      | see `ReleaseNotes` in `src/shared/release-notes-markdown.mjs` |
+| `updates:acknowledgeWhatsNew`    | Mark the what's-new notes as seen                          | see handler                                                   |
+| `updates:simulateStatus`         | Harness only (section 2)                                   | `IpcMutationResult`; args `SimulateUpdateStatusRequest`       |
 
-- **Args:** `[channelId: string, enabled: boolean]`
-- **Returns:** `{ ok: true }`
+### 4.3 `settings:`
 
----
+| Channel                                                           | Purpose                                                       | Args / Returns                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------- |
+| `settings:get` / `settings:set`                                   | Generic key/value access, gated by the allowlist in section 2 | `[key]` returns `string \| null`; `[key, value]`               |
+| `settings:getWidgetLayout` / `settings:setWidgetLayout`           | Legacy single-layout widget state                             | `WidgetLayout`                                                 |
+| `settings:getDashboardViews` / `settings:setDashboardViews`       | Multi-page dashboard views                                    | `DashboardViewsState`; set takes `DashboardViewsMutation`      |
+| `settings:getSidebarConfig` / `settings:setSidebarConfig`         | Sidebar configuration                                         | `SidebarConfig`                                                |
+| `settings:getTheme` / `settings:setTheme`                         | Active theme id and, for custom themes, its tokens            | `ThemeInfo` (`{ id, tokens: Record<string, string> \| null }`) |
+| `settings:getYouTubeApiKeyStatus`                                 | Whether a key is stored, without the key                      | `YouTubeApiKeyStatus` (`isSet`, `suffix`)                      |
+| `settings:setYouTubeApiKey` / `settings:clearYouTubeApiKey`       | Store (encrypted with `safeStorage`) or remove the key        | see handlers                                                   |
+| `settings:setRssPollInterval` / `settings:setNtfyPollInterval`    | Persist poll interval and reapply the scheduler               | `[minutes: number]`                                            |
+| `settings:setSavedPostsIngestDelay`                               | Persist the saved-posts ingest delay                          | see handler                                                    |
+| `settings:getYouTubeViewConfig` / `settings:setYouTubeViewConfig` | YouTube view configuration                                    | `YouTubeViewConfig`                                            |
+| `settings:getNotificationPrefs` / `settings:setNotificationPrefs` | Desktop notification preferences                              | `NotificationPreferences`                                      |
+| `settings:getOnboardingState`                                     | Onboarding status                                             | `OnboardingState`                                              |
+| `settings:completeOnboarding` / `settings:markFeaturesSeen`       | Record onboarding progress                                    | see `onboarding-state`                                         |
+| `settings:getSportsSettings` / `settings:updateSportsSettings`    | Sports settings (handler: `src/main/sources/sports/ipc.ts`)   | `SportsSettings`                                               |
 
-#### `youtube:getVideos`
+Sync bootstrap only (not invokable): `settings:getThemeSync` returns `ThemeInfo`; `settings:getSidebarConfigSync` returns `SidebarConfig`.
 
-Returns cached videos for a specific channel, sorted by `published_at DESC`.
+### 4.4 `themes:`
 
-- **Args:** `[channelId: string, limit?: number]`
-- **Returns:** `Video[]`
+| Channel                           | Purpose                                                                     | Returns                                             |
+| --------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------- |
+| `themes:list`                     | User-created themes                                                         | `ThemeRow[]` (`id`, `name`, `tokens`, `created_at`) |
+| `themes:create` / `themes:update` | Create or update a custom theme                                             | see handlers                                        |
+| `themes:delete`                   | Delete a custom theme; built-in ids (`system`, `light`, `dark`) are refused | `IpcMutationResult`                                 |
+| `themes:export`                   | Export a theme to a file                                                    | see handler                                         |
+| `themes:import`                   | Pick a file and import a theme                                              | `ThemeImportResult`                                 |
 
-```typescript
-interface Video {
-  videoId: string;
-  channelId: string;
-  title: string;
-  publishedAt: number;
-  thumbnailUrl: string | null;
-  durationSec: number | null;
-  broadcastStatus: 'none' | 'upcoming' | 'live' | null;
-  scheduledStart: number | null;
-  fetchedAt: number;
-}
-```
+### 4.5 `youtube:`
 
----
+| Channel                                                  | Purpose                                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `youtube:getChannels`                                    | List channels (`YtChannel[]`)                                                        |
+| `youtube:addChannel` / `youtube:removeChannel`           | Add by id or URL (needs the API key) / remove with cached videos                     |
+| `youtube:setChannelEnabled` / `youtube:setChannelNotify` | Per-channel visibility and notification flags                                        |
+| `youtube:getVideos`                                      | Cached videos for a channel (`YtVideo[]`)                                            |
+| `youtube:getVideosFiltered`                              | `YouTubeVideosFilterOptions` in, `YouTubeVideosFilterResult` (`videos`, `total`) out |
+| `youtube:pollNow`                                        | Immediate RSS poll; returns `IpcMutationResult` plus `SyncCancelFields`              |
+| `youtube:clearVideosCache`                               | Clear cached videos (`YouTubeCacheClearResult`)                                      |
+| `youtube:setVideoWatched` / `youtube:markChannelWatched` | Watched state; emits `youtube:videoWatchedChanged`                                   |
 
-#### `youtube:getVideosFiltered`
+### 4.6 `reddit:`
 
-Returns cached YouTube videos with search, media-type, watched-state, and pagination filters applied.
+Digest and Saved Posts share this prefix.
 
-- **Args:** `[options?: YouTubeVideosFilterOptions]`
-- **Returns:** `YouTubeVideosFilterResult`
+| Channel                                                                                         | Purpose                                                                                   |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `reddit:getDigestPosts`                                                                         | `RedditDigestPostsRequest` in, flat `DigestPost[]` out (grouping is done in the renderer) |
+| `reddit:getDigestWeeks`                                                                         | Stored weekly snapshots (`DigestWeekSummary[]`)                                           |
+| `reddit:setDigestPostViewed` / `reddit:bulkSetDigestViewed`                                     | Viewed state; the bulk request is `RedditDigestBulkSetViewedRequest`                      |
+| `reddit:getDigestViewedAnalytics`                                                               | Viewed analytics (`RedditDigestViewedAnalyticsRequest`)                                   |
+| `reddit:pruneDigestPosts`                                                                       | Delete a week or keep the newest N weeks (`PruneDigestOptions`)                           |
+| `reddit:validateDigestSubreddit` / `reddit:syncDigestSubreddits`                                | Validate a subreddit name; sync the digest subreddit list                                 |
+| `reddit:getSavedPostsSummary`                                                                   | Recent saved posts for the dashboard widget (`SavedPostSummary[]`)                        |
+| `reddit:getSavedPosts`                                                                          | Search/filter/paginate saved posts (`SavedPost`)                                          |
+| `reddit:setSavedPostViewed` / `reddit:bulkSetSavedViewed` / `reddit:bulkSetSelectedSavedViewed` | Viewed state for one, filtered, or selected posts                                         |
+| `reddit:getSavedViewedAnalytics`                                                                | Saved-posts viewed analytics                                                              |
+| `reddit:createSavedPost` / `reddit:previewSavedPostMetadata`                                    | Manual add and metadata preview                                                           |
+| `reddit:updateSavedPostNote` / `reddit:updatePostTags`                                          | Note and tags on a post                                                                   |
+| `reddit:getAllTags` / `reddit:renameTag` / `reddit:deleteTag`                                   | Tag management across posts                                                               |
+| `reddit:pollNtfy`                                                                               | Immediate ntfy poll; `NtfyPollResult`; fails when no topic is configured                  |
+| `reddit:getNtfyStaleness`                                                                       | `NtfyStaleness` (`lastPolledAt`, `isStale`, `topicConfigured`, `summary`)                 |
+| `reddit:clearSavedPosts` / `reddit:deleteSavedPosts`                                            | Bulk deletion of saved posts                                                              |
 
----
+### 4.7 `scripts:`
 
-#### `youtube:pollNow`
+| Channel                                                      | Purpose                                                               |
+| ------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `scripts:getAll`                                             | Registered scripts with last run (`ScriptWithLastRun[]`)              |
+| `scripts:update`                                             | Edit a script (`ScriptUpdateInput`); returns `IpcMutationResult`      |
+| `scripts:setSchedule` / `scripts:setEnabled`                 | Schedule (`ScriptScheduleInput`) or auto-run toggle                   |
+| `scripts:run` / `scripts:cancel`                             | Run now / stop a running script                                       |
+| `scripts:getRunHistory`                                      | Run history (`ScriptRunRecord[]`)                                     |
+| `scripts:getNotifications` / `scripts:markNotificationsRead` | Persisted notifications; mark returns `ScriptNotificationsReadResult` |
 
-Triggers an immediate RSS poll for all enabled channels, bypassing the scheduled interval.
+### 4.8 `weather:`
 
-- **Args:** none
-- **Returns:** `{ videosAdded: number }`
+Handlers delegate to `src/main/sources/weather/index.ts`.
 
----
+| Channel                                                                    | Purpose                                             |
+| -------------------------------------------------------------------------- | --------------------------------------------------- |
+| `weather:searchLocations`                                                  | Geocoding search (`WeatherSearchResult`)            |
+| `weather:getLocations` / `weather:saveLocation` / `weather:removeLocation` | Saved locations (`WeatherLocation`)                 |
+| `weather:getSnapshot` / `weather:refresh`                                  | Cached snapshot (`WeatherSnapshot`) / force refresh |
+| `weather:getSettings` / `weather:setSettings`                              | `WeatherSettings`                                   |
+| `weather:getStatus`                                                        | `WeatherStatus`                                     |
 
-### Push — Main → Renderer
+### 4.9 `astronomy:`
 
----
+Handlers delegate to `src/main/sources/astronomy/index.ts`.
 
-#### `youtube:updated`
+| Channel                                           | Purpose                                                |
+| ------------------------------------------------- | ------------------------------------------------------ |
+| `astronomy:getSnapshot`                           | `AstronomySnapshot`                                    |
+| `astronomy:refresh` / `astronomy:refreshAll`      | Refresh one location or all (`AstronomyRefreshResult`) |
+| `astronomy:getSettings` / `astronomy:setSettings` | `AstronomySettings`                                    |
+| `astronomy:getStatus`                             | `AstronomyStatus`                                      |
 
-Fired after any RSS poll cycle that detected new or changed data. The renderer re-fetches via `youtube:getChannels` / `youtube:getVideos`.
+### 4.10 `sports:`
 
-- **Payload:** none (renderer should re-query)
+Handlers are registered by `registerSportsIpcHandlers` in `src/main/sources/sports/ipc.ts`. The two sports settings channels are in section 4.3.
 
----
+| Channel                                                                     | Purpose                                     |
+| --------------------------------------------------------------------------- | ------------------------------------------- |
+| `sports:getTodayEvents` / `sports:getTeamEvents` / `sports:getEventDetails` | Event data                                  |
+| `sports:getStandings`                                                       | League standings                            |
+| `sports:getTrackedTeams` / `sports:addTeam` / `sports:removeTeam`           | Tracked teams (`TrackedTeam[]`)             |
+| `sports:setTeamEnabled` / `sports:setTeamOrder`                             | Team visibility and ordering                |
+| `sports:getLeagues` / `sports:addLeague` / `sports:removeLeague`            | League management                           |
+| `sports:searchTeams`                                                        | Team search                                 |
+| `sports:refresh` / `sports:refreshBadges`                                   | Refresh event data / team badges            |
+| `sports:getStatus`                                                          | Per-sport sync status (`SportSyncStatus[]`) |
+| `sports:searchRadioStations` / `sports:resolveRadioStream`                  | Radio station lookup and stream resolution  |
 
-## 3. Reddit / Saved Posts Channels
+### 4.11 `sync:`
 
-### Invoke — Renderer → Main
+Cancellation for long-running refreshes is coordinated by `syncRegistry` (`src/main/sync/registry.ts`).
 
----
+| Channel         | Purpose               | Args / Returns                                                                                              |
+| --------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `sync:cancel`   | Cancel running syncs  | `[{ keys: SyncKey[] }]` (at most 16 valid keys) returns `SyncCancelResult` (`ok`, `error`, `cancelledKeys`) |
+| `sync:getState` | Current running syncs | `SyncStateSnapshot` (`seq`, `runs`)                                                                         |
 
-#### `reddit:getSavedPosts`
+`SyncKey` is `weather`, `astronomy`, `youtube`, `saved_posts`, `sports:<sport>`, or `sports-badges:<sport>`. Changes are pushed on `sync:stateChanged`.
 
-Returns saved posts, sorted by `saved_at DESC`.
+### 4.12 `shell:` and `dialog:`
 
-- **Args:** `[options?: { search?: string; subreddit?: string; subreddit_filter?: string[]; tag?: string; tag_filter?: string[]; source_filter?: LinkSource[]; hide_viewed?: boolean; sort_by?: 'saved_at' | 'score'; sort_dir?: 'asc' | 'desc'; limit?: number; offset?: number }]`
-- **Returns:** `{ posts: SavedPost[]; total: number }`
+| Channel                 | Purpose                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `shell:openExternal`    | Open an `http(s)` URL (validated by `parseExternalHttpUrl`; credentials in the URL are rejected) |
+| `shell:openPath`        | Open a path in the OS shell                                                                      |
+| `dialog:showOpenFolder` | Native folder picker                                                                             |
 
-```typescript
-interface SavedPost {
-  postId: string;
-  title: string;
-  url: string;
-  permalink: string;
-  subreddit: string | null;
-  author: string | null;
-  score: number | null;
-  body: string | null;
-  source: 'reddit' | 'x' | 'bsky' | 'generic';
-  savedAt: number;
-  viewedAt: number | null;
-  note: string | null;
-  tags: string[];  // empty array if null in DB
-}
-```
+### 4.13 `devTestData:`
 
----
+Local fixture data for development and the Electron harness. Mutating channels emit `devTestData:updated` plus the per-feature update events.
 
-#### `reddit:updatePostTags`
+| Channel                                                                               | Purpose                                                                                           |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `devTestData:getStatus`                                                               | `DevTestDataStatus` (`available`, `active`, `latestVersion`, `appliedVersion`, `updateAvailable`) |
+| `devTestData:seed` / `devTestData:update` / `devTestData:reset` / `devTestData:clear` | Fixture lifecycle                                                                                 |
 
-Sets the tags on a saved post (full replace — not append).
+### 4.14 `app:`
 
-- **Args:** `[postId: string, tags: string[]]`
-- **Returns:** `{ ok: true }`
-
----
-
-#### `reddit:getAllTags`
-
-Returns a deduplicated list of all tag strings currently in use across saved posts.
-
-- **Args:** none
-- **Returns:** `string[]`
-
----
-
-#### `reddit:renameTag`
-
-Renames a tag across all saved posts that use it.
-
-- **Args:** `[oldTag: string, newTag: string]`
-- **Returns:** `{ affectedPosts: number }`
-
----
-
-#### `reddit:deleteTag`
-
-Removes a tag from all saved posts that use it.
-
-- **Args:** `[tag: string]`
-- **Returns:** `{ affectedPosts: number }`
-
----
-
-#### `reddit:pollNtfy`
-
-Triggers an immediate ntfy.sh poll using the same ingestion path as the startup and scheduled syncs. Used by the stale warning "Sync Now" button and the Settings "Test Connection" button.
-
-- **Args:** none
-- **Returns:** `{ postsIngested: number; messagesReceived: number; lastPolledAt: number }`
-- **Throws:** `Error('NO_TOPIC_CONFIGURED')` when no topic is configured; network and HTTP failures propagate as errors from the poller
-
----
-
-#### `reddit:getNtfyStaleness`
-
-Returns the ntfy polling staleness state. The renderer uses this to decide whether to show the stale warning banner.
-
-- **Args:** none
-- **Returns:** `{ lastPolledAt: number | null; isStale: boolean; topicConfigured: boolean }`
-  - `isStale` is `true` when `lastPolledAt` is null (and topic is configured) or when `Date.now()/1000 - lastPolledAt > 86400`.
-
----
-
-#### `reddit:getDigestPosts`
-
-Returns digest posts, optionally filtered to a specific weekly snapshot. The handler returns raw data sorted by `week_start_date DESC, fetched_at DESC` — the renderer applies the user's chosen sort/group/layout config client-side via `useRedditDigestConfig`.
-
-- **Args:** `[options?: { week_start_date?: string | null }]`
-  - `week_start_date`: if provided, returns only posts for that weekly snapshot. Defaults to all stored weeks.
-- **Returns:** `DigestPost[]` — flat array; grouping by subreddit is done in the renderer.
-
-```typescript
-interface DigestPost {
-  postId: string;
-  weekStartDate: string;
-  subreddit: string;
-  title: string;
-  url: string;
-  permalink: string;
-  author: string | null;
-  score: number | null;
-  numComments: number | null;
-  createdUtc: number;
-  fetchedAt: number;
-}
-```
-
-Note: the previous return type was `{ [subreddit: string]: DigestPost[] }`. This is changed to a flat `DigestPost[]` array because the renderer's grouping logic is now owned by `RedditDigestWidget` (which applies `group_by` from the view config). The main process does not need to know about the grouping preference.
+No invoke channels. `app:showTrayHint` is push-only (section 3): sent the first time a close is redirected to the tray.
 
 ---
 
-#### `reddit:getDigestWeeks`
+## 5. Keeping This Document Current
 
-Returns the list of stored weekly Reddit Digest snapshots.
+When adding or renaming a channel:
 
-- **Args:** none
-- **Returns:** `DigestWeekSummary[]`
-
-```typescript
-interface DigestWeekSummary {
-  weekStartDate: string;
-  postCount: number;
-}
-```
-
----
-
-#### `reddit:pruneDigestPosts`
-
-Deletes Reddit Digest records either by a specific week bucket or by keeping only the most recent N weekly buckets.
-
-- **Args:** `[options: { delete_week?: string; keep_weeks?: number }]`
-  - `delete_week`: delete all rows for one `week_start_date`
-  - `keep_weeks`: keep the newest N week buckets and delete older ones
-- **Returns:** `{ ok: boolean; error: string | null; deletedCount: number }`
-
----
-
-#### `reddit:getSavedPostsSummary`
-
-Returns the N most recently saved posts for use by the `SavedPostsWidget` on the dashboard. Intentionally minimal — no search, no filtering, no tags loaded. The full `reddit:getSavedPosts` channel is used by the dedicated Saved Posts route.
-
-- **Args:** `[limit?: number]` — defaults to `5`
-- **Returns:** `SavedPostSummary[]`
-
-```typescript
-interface SavedPostSummary {
-  postId: string;
-  title: string;
-  permalink: string;
-  subreddit: string | null;
-  source: 'reddit' | 'x' | 'bsky' | 'generic';
-  savedAt: number;
-}
-```
-
----
-
-### Push — Main → Renderer
-
----
-
-#### `reddit:ntfyIngestComplete`
-
-Fired after startup ntfy ingestion completes (success or failure).
-
-- **Payload:** `{ postsIngested: number; error?: string }`
-
----
-
-## 4. Script Manager Channels
-
-### Invoke — Renderer → Main
-
----
-
-#### `scripts:getAll`
-
-Returns all registered scripts with their last-run summary.
-
-- **Args:** none
-- **Returns:** `ScriptSummary[]`
-
-```typescript
-interface ScriptSummary {
-  id: number;
-  name: string;
-  filePath: string;
-  interpreter: string;   // always 'python3' in v1
-  args: string | null;
-  schedule: ScheduleConfig | null;
-  enabled: boolean;
-  createdAt: number;
-  lastRun: {
-    startedAt: number;
-    finishedAt: number | null;
-    exitCode: number | null;
-  } | null;
-  isStale: boolean;      // computed: see data-sources.md staleness logic
-  staleSince: number | null;  // Unix timestamp of last successful run (or null if never run)
-}
-
-type ScheduleConfig =
-  | { type: 'on_app_start' }
-  | { type: 'interval'; minutes: number }
-  | { type: 'fixed_time'; hour: number; minute: number };
-```
-
----
-
-#### `scripts:update`
-
-Updates a registered script's full editable configuration. If the schedule or enabled state changes, the scheduler is reconfigured immediately.
-
-- **Args:** `[input: ScriptUpdateInput]`
-- **Returns:** `{ ok: boolean; error: string | null }`
-
-```typescript
-interface ScriptScheduleInput {
-  type: 'manual' | 'on_app_start' | 'interval' | 'fixed_time';
-  minutes?: number;
-  hour?: number;
-  minute?: number;
-}
-
-interface ScriptUpdateInput {
-  id: number;
-  name: string;
-  description: string | null;
-  file_path: string;
-  interpreter: string;
-  args: string | null;
-  schedule: ScriptScheduleInput;
-  enabled: boolean;
-}
-```
-
----
-
-#### `scripts:setSchedule`
-
-Updates only the schedule for a script.
-
-- **Args:** `[id: number, schedule: ScriptScheduleInput]`
-- **Returns:** `{ ok: boolean; error: string | null }`
-
----
-
-#### `scripts:setEnabled`
-
-Updates only the script auto-run toggle.
-
-- **Args:** `[id: number, enabled: boolean]`
-- **Returns:** `{ ok: boolean; error: string | null }`
-
-Manual schedule guard: enabling auto-run while schedule is manual is rejected.
-
----
-
-#### `scripts:run`
-
-Triggers immediate execution of a script. If the script is already running, returns an error.
-
-- **Args:** `[id: number]`
-- **Returns:** `{ runId: number }` (the newly created `script_runs` row ID)
-- **Throws:** `{ code: 'ALREADY_RUNNING' | 'FILE_NOT_FOUND' | 'SCRIPT_NOT_FOUND', message: string }`
-
----
-
-#### `scripts:cancel`
-
-Sends SIGTERM to a running script.
-
-- **Args:** `[id: number]`
-- **Returns:** `{ ok: true }`
-- **Throws:** `{ code: 'NOT_RUNNING', message: string }`
-
----
-
-#### `scripts:getRunHistory`
-
-Returns run history for a script, newest first.
-
-- **Args:** `[scriptId: number, limit?: number]`
-- **Returns:** `ScriptRun[]`
-
-```typescript
-interface ScriptRun {
-  id: number;
-  scriptId: number;
-  startedAt: number;
-  finishedAt: number | null;
-  exitCode: number | null;
-  stdout: string | null;
-  stderr: string | null;
-}
-```
-
----
-
-### Push — Main → Renderer
-
----
-
-#### `scripts:output`
-
-Streams stdout/stderr chunks to the renderer while a script is running.
-
-- **Payload:** `{ scriptId: number; runId: number; chunk: string; stream: 'stdout' | 'stderr' }`
-
----
-
-#### `scripts:updated`
-
-Fired when scripts data changes (run completion, refresh, or script config mutations).
-
-- **Payload:** none
-
----
-
-## 5. Settings Channels
-
-### Invoke — Renderer → Main
-
----
-
-#### `settings:get`
-
-Gets a single value from the `settings` table.
-
-- **Args:** `[key: string]`
-- **Returns:** `string | null`
-
----
-
-#### `settings:set`
-
-Sets a single value in the `settings` table. Upserts.
-
-- **Args:** `[key: string, value: string]`
-- **Returns:** `{ ok: true }`
-
----
-
-#### `settings:getYouTubeApiKeyStatus`
-
-Returns whether the YouTube API key has been set, without returning the key value itself.
-
-- **Args:** none
-- **Returns:** `{ isSet: boolean; suffix: string | null }`
-
----
-
-#### `settings:setYouTubeApiKey`
-
-Encrypts and stores the YouTube API key via `safeStorage`.
-
-- **Args:** `[key: string]`
-- **Returns:** `{ ok: true }`
-
----
-
-#### `settings:clearYouTubeApiKey`
-
-Removes the stored YouTube API key from `safeStorage`.
-
-- **Args:** none
-- **Returns:** `{ ok: true }`
-
----
-
-#### `settings:setRssPollInterval`
-
-Validates and persists the YouTube RSS poll interval, then reapplies the scheduler immediately.
-
-- **Args:** `[minutes: number]`
-- **Returns:** `{ ok: boolean; error: string | null }`
-
----
-
-#### `settings:setNtfyPollInterval`
-
-Validates and persists the Saved Posts ntfy background poll interval, then reapplies the scheduler immediately.
-
-- **Args:** `[minutes: number]`
-- **Returns:** `{ ok: boolean; error: string | null }`
-
----
-
-#### `settings:getWidgetLayout`
-
-Returns the current widget order and visibility state.
-
-- **Args:** none
-- **Returns:** `{ widget_order: string[]; widget_visibility: Record<string, boolean>; widget_instances: Record<string, WidgetInstance> }`
-
----
-
-#### `settings:setWidgetLayout`
-
-Persists a new widget order and/or visibility state.
-
-- **Args:** `[layout: WidgetLayout]`
-- **Returns:** `{ ok: true }`
-
----
-
-#### `settings:getNotificationPrefs`
-
-Returns the persisted desktop notification preferences.
-
-- **Args:** none
-- **Returns:** `NotificationPreferences`
-
----
-
-#### `settings:setNotificationPrefs`
-
-Persists the full desktop notification preferences object.
-
-- **Args:** `[prefs: NotificationPreferences]`
-- **Returns:** `{ ok: boolean; error: string | null }`
-
----
-
-#### `settings:getTheme`
-
-Returns the active theme's identifier and, for user-created themes, its token map. Used by `ThemeProvider` on mount and after a theme change.
-
-- **Args:** none
-- **Returns:** `{ id: string; tokens: Record<string, string> | null }`
-  - `id`: the `active_theme_id` setting value — one of `'system'`, `'light'`, `'dark'`, or a user-created theme ID from the `themes` table.
-  - `tokens`: `null` for built-in themes; the `themes.tokens` JSON object for user-created themes. The renderer injects these as CSS custom properties on `:root` inside a `<style>` tag.
-
----
-
-#### `settings:setTheme`
-
-Sets the active theme. Updates `settings.active_theme_id`.
-
-- **Args:** `[themeId: string]`
-- **Returns:** `{ ok: true }`
-- **Throws:** `{ code: 'THEME_NOT_FOUND', message: string }` if `themeId` is not a built-in ID and has no row in the `themes` table.
-
----
-
-#### `themes:list`
-
-Returns the list of user-created themes stored in the `themes` table.
-
-- **Args:** none
-- **Returns:** `ThemeRow[]`
-
-```typescript
-interface ThemeRow {
-  id: string;
-  name: string;
-  tokens: Record<string, string>;
-  created_at: number;
-}
-```
-
----
-
-## 6. App / Update Channels
-
-### Push — Main → Renderer
-
----
-
-#### `app:showTrayHint`
-
-Fired the first time a close action is redirected to tray so the renderer can show a toast explaining that the app is still running.
-
-- **Payload:** none
-
----
-
-#### `updates:status`
-
-Pushes the current auto-update state to the renderer.
-
-- **Payload:** `UpdateStatusEvent`
-
----
-
-### Invoke — Renderer → Main
-
----
-
-#### `updates:getStatus`
-
-Returns the latest cached `UpdateStatusEvent`.
-
-- **Args:** none
-- **Returns:** `UpdateStatusEvent`
-
----
-
-#### `updates:checkForUpdates`
-
-Triggers an update check. In packaged builds this delegates to `electron-updater`; in development or unsupported platforms it returns a disabled/unsupported result.
-
-- **Args:** none
-- **Returns:** `{ ok: boolean; error: string | null }`
-
----
-
-#### `updates:installUpdate`
-
-Installs a previously downloaded update and restarts the app.
-
-- **Args:** none
-- **Returns:** `{ ok: boolean; error: string | null }`
-
----
-
-## 6. Channel Summary Table
-
-| Channel | Direction | Type | Description |
-|---------|-----------|------|-------------|
-| `youtube:getChannels` | R→M | invoke | List all channels |
-| `youtube:addChannel` | R→M | invoke | Add channel by ID or URL |
-| `youtube:removeChannel` | R→M | invoke | Delete channel + cached videos |
-| `youtube:setChannelEnabled` | R→M | invoke | Toggle channel visibility |
-| `youtube:getVideos` | R→M | invoke | Get cached videos for channel |
-| `youtube:getVideosFiltered` | R→M | invoke | Get cached videos with media/search/watch filters |
-| `youtube:pollNow` | R→M | invoke | Manual RSS poll trigger |
-| `youtube:setChannelNotify` | R→M | invoke | Save per-channel notification preferences |
-| `youtube:clearVideosCache` | R→M | invoke | Clear cached YouTube videos |
-| `youtube:setVideoWatched` | R→M | invoke | Toggle video watched state |
-| `youtube:markChannelWatched` | R→M | invoke | Mark all videos for one channel watched |
-| `youtube:updated` | M→R | push | New video/stream data available |
-| `reddit:getSavedPosts` | R→M | invoke | Get saved posts (with search/filter) |
-| `reddit:getSavedPostsSummary` | R→M | invoke | Get N most recent saved posts for dashboard widget |
-| `reddit:setSavedPostViewed` | R→M | invoke | Toggle one Saved Posts viewed state |
-| `reddit:bulkSetSavedViewed` | R→M | invoke | Bulk-toggle Saved Posts viewed state |
-| `reddit:getSavedViewedAnalytics` | R→M | invoke | Get Saved Posts viewed analytics |
-| `reddit:updatePostTags` | R→M | invoke | Set tags on a post |
-| `reddit:getAllTags` | R→M | invoke | List all tags in use |
-| `reddit:renameTag` | R→M | invoke | Rename a tag across all posts |
-| `reddit:deleteTag` | R→M | invoke | Delete a tag from all posts |
-| `reddit:pollNtfy` | R→M | invoke | Manual ntfy poll trigger |
-| `reddit:getNtfyStaleness` | R→M | invoke | Get ntfy poll staleness state |
-| `reddit:getDigestPosts` | R→M | invoke | Get Reddit digest posts (flat array) |
-| `reddit:getDigestWeeks` | R→M | invoke | Get stored digest week buckets |
-| `reddit:ntfyIngestComplete` | M→R | push | ntfy ingestion cycle finished |
-| `reddit:updated` | M→R | push | Saved Posts or Digest data changed |
-| `scripts:getAll` | R→M | invoke | List all scripts with status |
-| `scripts:getNotifications` | R→M | invoke | List persisted script notifications |
-| `scripts:markNotificationsRead` | R→M | invoke | Mark one or more script notifications read |
-| `scripts:update` | R→M | invoke | Edit script config |
-| `scripts:setSchedule` | R→M | invoke | Update script schedule only |
-| `scripts:setEnabled` | R→M | invoke | Update script auto-run toggle |
-| `scripts:run` | R→M | invoke | Run script immediately |
-| `scripts:cancel` | R→M | invoke | Kill running script |
-| `scripts:getRunHistory` | R→M | invoke | Get run history for script |
-| `scripts:output` | M→R | push | Live stdout/stderr chunk |
-| `scripts:updated` | M→R | push | Script data changed; refresh state |
-| `settings:get` | R→M | invoke | Get one setting value |
-| `settings:set` | R→M | invoke | Set one setting value |
-| `settings:getYouTubeApiKeyStatus` | R→M | invoke | Check if YouTube API key is set |
-| `settings:setYouTubeApiKey` | R→M | invoke | Store YouTube API key (safeStorage) |
-| `settings:clearYouTubeApiKey` | R→M | invoke | Remove YouTube API key |
-| `settings:setRssPollInterval` | R→M | invoke | Save YouTube RSS poll interval |
-| `settings:setNtfyPollInterval` | R→M | invoke | Save ntfy background poll interval |
-| `settings:getWidgetLayout` | R→M | invoke | Get widget order + visibility |
-| `settings:setWidgetLayout` | R→M | invoke | Persist widget order + visibility |
-| `settings:getNotificationPrefs` | R→M | invoke | Get desktop notification preferences |
-| `settings:setNotificationPrefs` | R→M | invoke | Save desktop notification preferences |
-| `settings:getTheme` | R→M | invoke | Get active theme ID + tokens |
-| `settings:setTheme` | R→M | invoke | Set active theme by ID |
-| `themes:list` | R→M | invoke | List user-created themes |
-| `themes:create` | R→M | invoke | Create a custom theme |
-| `themes:update` | R→M | invoke | Update a custom theme |
-| `themes:delete` | R→M | invoke | Delete a custom theme |
-| `themes:export` | R→M | invoke | Export a custom theme |
-| `themes:import` | R→M | invoke | Import a custom theme |
-| `updates:getStatus` | R→M | invoke | Get current auto-update status |
-| `updates:checkForUpdates` | R→M | invoke | Trigger update check |
-| `updates:installUpdate` | R→M | invoke | Install downloaded update |
-| `app:showTrayHint` | M→R | push | Show tray hint toast |
-| `updates:status` | M→R | push | Auto-update state changed |
+1. Update the `IPC` const and payload types in `src/shared/ipc-types.ts`.
+2. Register the handler in `src/main/ipc/index.ts` (or the owning module such as `src/main/sources/sports/ipc.ts`).
+3. Confirm the prefix or name is covered by `src/main/security/ipc-policy.ts`; add push channels to `MAIN_TO_RENDERER_CHANNELS`.
+4. Update the relevant group above and bump **Last verified**.

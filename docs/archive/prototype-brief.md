@@ -2,7 +2,7 @@
 
 > Status: Historical prototype brief retained for implementation history. It describes the original scaffold target and should not be treated as the current architectural source of truth.
 >
-> Current maintained docs: [README](../../README.md), [docs/architecture/overview.md](./overview.md), [docs/architecture/data-sources.md](./data-sources.md), [docs/architecture/frontend.md](./frontend.md), and [docs/ui-ux.md](../ui-ux.md).
+> Current maintained docs: [README](../../README.md), [docs/ARCHITECTURE.md](../ARCHITECTURE.md), [docs/architecture/frontend.md](../architecture/frontend.md), and [docs/ui-ux.md](../ui-ux.md).
 
 **For:** Rapid-prototype agent
 **Project:** personal-news
@@ -64,7 +64,7 @@ Build in this order. Each item is a shippable increment.
 - Create `src/main/db/database.ts`:
   - Opens `{userData}/data.db` using `better-sqlite3`.
   - Runs `src/main/db/migrations/001_initial.sql` if `schema_version` is not `1`.
-- Write `src/main/db/migrations/001_initial.sql` with the full schema from `docs/architecture/data-model.md` (all tables, indexes, FTS5 triggers).
+- Write `src/main/db/migrations/001_initial.sql` with the full schema from `../architecture/data-model.md` (all tables, indexes, FTS5 triggers).
 - Seed the DB with the hardcoded data below (see Data section).
 - Expose `window.api.invoke` and `window.api.on`/`off` via `src/preload/index.ts` using `contextBridge`.
 

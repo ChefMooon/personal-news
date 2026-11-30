@@ -2,7 +2,7 @@
 
 > Status: Historical implementation strategy retained for context. It reflects an earlier debug-first ingest approach and is not the maintained source of truth for the current YouTube pipeline.
 >
-> Current maintained docs: [README](../../README.md), [docs/architecture/data-sources.md](../architecture/data-sources.md), and [docs/architecture/overview.md](../architecture/overview.md).
+> Current maintained docs: [README](../../README.md) and [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Overview
 
