@@ -3,7 +3,7 @@
 **Project:** personal-news
 **Status:** Current implementation
 **Last Updated:** 2026-03-24
-**Related Docs:** [PRD.md](./PRD.md) | [tech-notes.md](./tech-notes.md)
+**Related Docs:** [tech-notes.md](./tech-notes.md)
 
 ---
 
@@ -11,7 +11,7 @@
 
 This document specifies how each data source is integrated, what data is collected, how it is fetched, and how it is stored. All sources write to the local SQLite database. No data is sent to any external service by the app itself.
 
-Each data source is a self-contained module. The plugin/module boundary is defined such that adding a new source does not require changes to core dashboard code (see NFR-04 in PRD.md).
+Each data source is a self-contained module. The plugin/module boundary is defined such that adding a new source does not require changes to core dashboard code.
 
 ---
 

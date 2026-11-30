@@ -41,4 +41,4 @@ Done when: a release runs through /release-update with the changelog, version an
 - Development requires Node.js 22.12 or later (AGENTS.md).
 
 ## Backlog
-The backlog is the vault note "Personal News Backlog" (croak-n-chirp vault, `01 - Project/General Development/general/personal-news/Personal News Backlog.md`).
+The backlog is maintained outside this repository.
