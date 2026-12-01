@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 
 The format follows Keep a Changelog, and this project uses Semantic Versioning.
 
+## [1.7.0] - 2026-12-01
+
+### Added
+
+- Added custom sport icons and labels (including Hockey) across Sports views.
+- Added a JSON export of your Reddit Digest posts and subreddit list.
+- Made manual syncs cancellable.
+- Added Saved Posts notes, body links and tooltips, with the full saved date and time shown on hover.
+- Added a themed update notification.
+- Moved the Astronomy details link to an icon button in the card header.
+
+### Changed
+
+- Deprecated Reddit Digest: it is hidden from first-run setup and Add Widget, and existing digests keep working. Banners offer the data export. Saved Posts is unaffected.
+- Refreshed Saved Posts cards with a tinted note style.
+
 ## [1.6.2] - 2026-11-18
 
 ### Changed
