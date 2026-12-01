@@ -41,6 +41,7 @@ import {
 } from "../../components/ui/alert-dialog";
 import {
   AlertCircle,
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   RefreshCcw,
@@ -449,6 +450,27 @@ function RedditDigestWidget(): React.ReactElement {
             : { overflowY: contentPolicy.overflow }),
         }}
       >
+        <div
+          className="mb-2 flex min-w-0 items-center justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-800 dark:text-amber-200"
+          role="status"
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <AlertTriangle
+              className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              Reddit Digest is being removed in the next release.
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate("/reddit-digest")}
+            className="shrink-0 font-medium underline underline-offset-2 hover:text-foreground"
+          >
+            Export
+          </button>
+        </div>
         {error && (
           <div
             className="mb-2 flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs"

@@ -26,17 +26,24 @@ const optInResult = await runElectronHarness({
     assert.equal((await observeOnboardingState(page)).required, true);
 
     await page.setViewportSize({ width: 900, height: 600 });
+    assert.equal(
+      await wizard.getByRole("switch", { name: "Use Reddit Digest" }).count(),
+      0,
+      "Deprecated Reddit Digest switch must not appear in onboarding",
+    );
+    assert.equal(
+      await wizard.getByText("Reddit Digest", { exact: true }).count(),
+      0,
+      "Deprecated Reddit Digest must not appear in onboarding feature picker",
+    );
     await wizard.getByRole("switch", { name: "Use Sports" }).click();
-    await wizard.getByRole("switch", { name: "Use Reddit Digest" }).click();
-    for (const feature of ["Sports", "Reddit Digest"]) {
-      assert.equal(
-        await wizard
-          .getByRole("switch", { name: `Use ${feature}` })
-          .getAttribute("aria-checked"),
-        "false",
-        `${feature} should be off in the selected onboarding features`,
-      );
-    }
+    assert.equal(
+      await wizard
+        .getByRole("switch", { name: "Use Sports" })
+        .getAttribute("aria-checked"),
+      "false",
+      "Sports should be off in the selected onboarding features",
+    );
     await page.screenshot({
       path: `${artifacts}/pick-900x600.png`,
     });

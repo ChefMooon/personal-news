@@ -26,7 +26,9 @@ describe("feature manifest", () => {
     );
     expect(
       FEATURE_MANIFEST.filter(isSelectedByDefault).map((entry) => entry.id),
-    ).toEqual(["reddit_digest", "sports", "weather", "astronomy"]);
+    ).toEqual(["sports", "weather", "astronomy"]);
+    expect(getFeatureEntry("reddit_digest").deprecated).toBe(true);
+    expect(isSelectedByDefault(getFeatureEntry("reddit_digest"))).toBe(false);
     expect(isFeatureId("scripts")).toBe(false);
     expect(isFeatureId("youtube")).toBe(true);
     expect(FEATURE_IDS).not.toContain("scripts");
@@ -55,6 +57,7 @@ describe("feature manifest", () => {
         needsSetup: false,
         setupHint: null,
         enabledWhenUnset: true,
+        deprecated: true,
         settingsTabId: "reddit-digest",
         storage: { kind: "setting", key: "reddit_digest_enabled" },
       },

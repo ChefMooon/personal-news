@@ -104,6 +104,7 @@ import { NtfyOnboardingWizard } from "../modules/saved-posts/NtfyOnboardingWizar
 import { TagManagementModal } from "../modules/saved-posts/TagManagementModal";
 import { SportsSettingsTab } from "../modules/sports/SportsSettingsTab";
 import { WeatherSettingsTab } from "../modules/weather/WeatherSettingsTab";
+import { RedditDigestDeprecationBanner } from "../modules/reddit/RedditDigestDeprecationBanner";
 
 function YouTubeTab(): React.ReactElement {
   const { channels } = useYouTubeChannels();
@@ -3419,6 +3420,7 @@ export default function Settings(): React.ReactElement {
         )}
         {redditDigestEnabled && (
           <TabsContent value="reddit-digest" className="mt-4">
+            <RedditDigestDeprecationBanner className="mb-4 max-w-2xl" />
             <RedditDigestTab />
           </TabsContent>
         )}

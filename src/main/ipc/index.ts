@@ -62,6 +62,7 @@ import type {
   RedditDigestPostsRequest,
   RedditDigestBulkSetViewedRequest,
   RedditDigestViewedAnalyticsRequest,
+  RedditDigestExportResult,
   PruneDigestOptions,
   SavedPostSummary,
   SavedPost,
@@ -124,6 +125,10 @@ import {
   triggerNtfyPoll,
 } from "../sources/reddit/index";
 import { createNtfyDedupeTracker } from "../sources/reddit/dedupe";
+import {
+  buildRedditDigestExportPayload,
+  getRedditDigestExportDefaultFilename,
+} from "../sources/reddit/digest-export";
 import { persistSavedPost } from "../sources/saved-post-persistence";
 import {
   deleteWeatherLocation,
@@ -3335,6 +3340,43 @@ export function registerIpcHandlers(): void {
       });
 
       return { ok: true, error: null };
+    },
+  );
+
+  // reddit:exportDigest
+  ipcMain.handle(
+    IPC.REDDIT_DIGEST_EXPORT,
+    async (): Promise<RedditDigestExportResult> => {
+      const { canceled, filePath } = await dialog.showSaveDialog({
+        title: "Export Reddit Digest",
+        defaultPath: getRedditDigestExportDefaultFilename(),
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+
+      if (canceled || !filePath) {
+        return { ok: false, error: null };
+      }
+
+      try {
+        const db = getDb();
+        const payload = buildRedditDigestExportPayload(db, app.getVersion());
+        const content = JSON.stringify(payload, null, 2);
+        await writeFile(filePath, content, "utf-8");
+        return {
+          ok: true,
+          error: null,
+          postCount: payload.posts.length,
+          filePath,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error:
+            err instanceof Error
+              ? err.message
+              : "Failed to export Reddit Digest.",
+        };
+      }
     },
   );
 

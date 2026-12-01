@@ -86,6 +86,7 @@ export const IPC = {
   REDDIT_BULK_SET_SELECTED_SAVED_VIEWED: "reddit:bulkSetSelectedSavedViewed",
   REDDIT_GET_SAVED_VIEWED_ANALYTICS: "reddit:getSavedViewedAnalytics",
   REDDIT_PRUNE_DIGEST_POSTS: "reddit:pruneDigestPosts",
+  REDDIT_DIGEST_EXPORT: "reddit:exportDigest",
   REDDIT_UPDATE_SAVED_POST_NOTE: "reddit:updateSavedPostNote",
   REDDIT_UPDATE_POST_TAGS: "reddit:updatePostTags",
   REDDIT_GET_ALL_TAGS: "reddit:getAllTags",
@@ -1012,6 +1013,11 @@ export interface CreateSavedPostRequest {
   url: string;
   note?: string | null;
   tags?: string[] | null;
+}
+
+export interface RedditDigestExportResult extends IpcMutationResult {
+  postCount?: number;
+  filePath?: string;
 }
 
 export interface CreateSavedPostResult extends IpcMutationResult {

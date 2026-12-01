@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { getFeatureEntry } from "../../../../shared/feature-manifest";
 import type { ReadinessSnapshot } from "../../lib/onboardingReadiness";
-import { shouldShowNeedsSetup } from "../FeaturesSettingsTab";
+import {
+  DEPRECATED_FEATURE_NOTE,
+  getFeatureDeprecationNote,
+  shouldShowNeedsSetup,
+} from "../FeaturesSettingsTab";
 
 const readySnapshot: ReadinessSnapshot = {
   weatherLocationCount: 1,
@@ -35,5 +39,18 @@ describe("shouldShowNeedsSetup", () => {
         youtubeApiKeySet: false,
       }),
     ).toBe(false);
+  });
+});
+
+describe("getFeatureDeprecationNote", () => {
+  it("returns the scheduled removal note for deprecated reddit_digest", () => {
+    expect(getFeatureDeprecationNote(getFeatureEntry("reddit_digest"))).toBe(
+      DEPRECATED_FEATURE_NOTE,
+    );
+  });
+
+  it("returns null for non-deprecated features", () => {
+    expect(getFeatureDeprecationNote(getFeatureEntry("youtube"))).toBeNull();
+    expect(getFeatureDeprecationNote(getFeatureEntry("weather"))).toBeNull();
   });
 });

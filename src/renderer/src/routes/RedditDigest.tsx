@@ -7,6 +7,7 @@ import { useRedditDigestConfig } from "../hooks/useRedditDigestConfig";
 import { useRedditDigestWeeks } from "../hooks/useRedditDigestWeeks";
 import { SubredditColumn } from "../modules/reddit/SubredditColumn";
 import { DigestPostRow } from "../modules/reddit/DigestPostRow";
+import { RedditDigestDeprecationBanner } from "../modules/reddit/RedditDigestDeprecationBanner";
 import {
   Tabs,
   TabsList,
@@ -264,6 +265,7 @@ export default function RedditDigest(): React.ReactElement {
     return (
       <div className="flex flex-col h-full px-6 py-4">
         <h1 className="text-xl font-semibold mb-4">Reddit Digest</h1>
+        <RedditDigestDeprecationBanner className="mb-4" />
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center space-y-3 max-w-sm">
             <p className="text-muted-foreground">Reddit Digest is disabled.</p>
@@ -431,6 +433,10 @@ export default function RedditDigest(): React.ReactElement {
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="px-6 py-3 border-b">
+        <RedditDigestDeprecationBanner />
       </div>
 
       <div className="px-6 py-2 border-b bg-muted/20 min-h-11">

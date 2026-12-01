@@ -22,38 +22,40 @@ export function PickFeaturesStep({
         </p>
       </div>
       <div className="space-y-2">
-        {FEATURE_MANIFEST.map((feature) => {
-          const checked = selected.includes(feature.id);
-          return (
-            <section
-              key={feature.id}
-              className="flex items-start justify-between gap-4 rounded-md border px-3 py-2.5"
-              data-feature-id={feature.id}
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-medium">{feature.displayName}</h3>
+        {FEATURE_MANIFEST.filter((feature) => !feature.deprecated).map(
+          (feature) => {
+            const checked = selected.includes(feature.id);
+            return (
+              <section
+                key={feature.id}
+                className="flex items-start justify-between gap-4 rounded-md border px-3 py-2.5"
+                data-feature-id={feature.id}
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-medium">{feature.displayName}</h3>
+                    {feature.needsSetup && feature.setupHint ? (
+                      <Badge variant="outline">Needs setup</Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{feature.blurb}</p>
                   {feature.needsSetup && feature.setupHint ? (
-                    <Badge variant="outline">Needs setup</Badge>
+                    <p className="text-xs text-muted-foreground">
+                      {feature.setupHint}
+                    </p>
                   ) : null}
                 </div>
-                <p className="text-xs text-muted-foreground">{feature.blurb}</p>
-                {feature.needsSetup && feature.setupHint ? (
-                  <p className="text-xs text-muted-foreground">
-                    {feature.setupHint}
-                  </p>
-                ) : null}
-              </div>
-              <Switch
-                checked={checked}
-                onCheckedChange={(value) =>
-                  onSelectionChange(feature.id, value)
-                }
-                aria-label={`Use ${feature.displayName}`}
-              />
-            </section>
-          );
-        })}
+                <Switch
+                  checked={checked}
+                  onCheckedChange={(value) =>
+                    onSelectionChange(feature.id, value)
+                  }
+                  aria-label={`Use ${feature.displayName}`}
+                />
+              </section>
+            );
+          },
+        )}
       </div>
     </div>
   );

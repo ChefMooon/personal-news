@@ -21,6 +21,15 @@ import { useFeatureEnablement } from "../hooks/useFeatureEnablement";
 import { Badge } from "./ui/badge";
 import { Switch } from "./ui/switch";
 
+export const DEPRECATED_FEATURE_NOTE =
+  "Scheduled for removal in the next release.";
+
+export function getFeatureDeprecationNote(
+  feature: FeatureManifestEntry,
+): string | null {
+  return feature.deprecated ? DEPRECATED_FEATURE_NOTE : null;
+}
+
 export function shouldShowNeedsSetup(
   feature: FeatureManifestEntry,
   enabled: boolean,
@@ -120,6 +129,7 @@ export function FeaturesSettingsTab(): React.ReactElement {
           enabled,
           readinessSnapshot,
         );
+        const deprecationNote = getFeatureDeprecationNote(feature);
 
         return (
           <section
@@ -131,6 +141,14 @@ export function FeaturesSettingsTab(): React.ReactElement {
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-medium">{feature.displayName}</h3>
+                  {feature.deprecated ? (
+                    <Badge
+                      variant="outline"
+                      className="border-amber-500/50 text-amber-700 dark:text-amber-300"
+                    >
+                      Deprecated
+                    </Badge>
+                  ) : null}
                   {needsSetup ? (
                     <Badge variant="outline">Needs setup</Badge>
                   ) : null}
@@ -139,6 +157,11 @@ export function FeaturesSettingsTab(): React.ReactElement {
                   ) : null}
                 </div>
                 <p className="text-xs text-muted-foreground">{feature.blurb}</p>
+                {deprecationNote ? (
+                  <p className="text-xs text-muted-foreground">
+                    {deprecationNote}
+                  </p>
+                ) : null}
                 {needsSetup ? (
                   <p className="text-xs text-muted-foreground">
                     {feature.setupHint}

@@ -19,10 +19,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-import { moduleRegistry } from "../modules/registry";
+import { moduleRegistry, type RendererModule } from "../modules/registry";
 import { useRedditDigest } from "../hooks/useRedditDigest";
 import { useFeatureEnablement } from "../hooks/useFeatureEnablement";
-import { isFeatureId, type FeatureId } from "../../../shared/feature-manifest";
+import {
+  getFeatureEntry,
+  isFeatureId,
+  type FeatureId,
+} from "../../../shared/feature-manifest";
 import type { WidgetLayout } from "../../../shared/ipc-types";
 import { cn } from "../lib/utils";
 
@@ -33,6 +37,16 @@ export interface AddWidgetConfig {
   label: string | null;
   subredditFilter: string[] | null;
   position: "top" | "bottom" | { afterId: string };
+}
+
+export function getSelectableWidgetModules(
+  isEnabled: (id: FeatureId) => boolean,
+  modules: readonly RendererModule[] = moduleRegistry,
+): RendererModule[] {
+  return modules.filter((mod) => {
+    if (!isFeatureId(mod.id)) return true;
+    return isEnabled(mod.id) && !getFeatureEntry(mod.id).deprecated;
+  });
 }
 
 export function getWidgetPositionOptions(
@@ -268,10 +282,11 @@ function WidgetPicker({
   onSelect: (id: string) => void;
   isEnabled: (id: FeatureId) => boolean;
 }): React.ReactElement {
+  const selectableModules = getSelectableWidgetModules(isEnabled);
+
   return (
     <div className="grid grid-cols-1 gap-3">
-      {moduleRegistry.map((mod) => {
-        if (isFeatureId(mod.id) && !isEnabled(mod.id)) return null;
+      {selectableModules.map((mod) => {
         const meta = MODULE_META[mod.id];
         return (
           <button

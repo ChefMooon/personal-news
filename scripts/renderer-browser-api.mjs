@@ -463,6 +463,14 @@ export function installRendererBrowserApi(fixtures) {
     if (channel === "reddit:validateDigestSubreddit") {
       return Promise.resolve({ ok: true, error: null });
     }
+    if (channel === "reddit:exportDigest") {
+      return Promise.resolve({
+        ok: true,
+        error: null,
+        postCount: fixtures.posts?.length ?? 0,
+        filePath: "reddit-digest-export-preview.json",
+      });
+    }
     if (channel === "settings:setDashboardViews") {
       dashboardViews = args[0]?.state ?? args[0] ?? dashboardViews;
       return Promise.resolve({ ok: true });

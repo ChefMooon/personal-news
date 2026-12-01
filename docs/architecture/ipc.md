@@ -1,7 +1,7 @@
 # IPC Channel Registry — Personal News Dashboard
 
 **Project:** personal-news
-**Last verified:** 2026-11-30
+**Last verified:** 2026-12-01
 
 `src/shared/ipc-types.ts` (the `IPC` const) is the source of truth for channel names and payload types. This document groups the channels by prefix and records the trust model and ownership. It does not duplicate every payload; read the named interfaces in `ipc-types.ts` for exact shapes.
 
@@ -177,6 +177,7 @@ Digest and Saved Posts share this prefix.
 | `reddit:setDigestPostViewed` / `reddit:bulkSetDigestViewed`                                     | Viewed state; the bulk request is `RedditDigestBulkSetViewedRequest`                      |
 | `reddit:getDigestViewedAnalytics`                                                               | Viewed analytics (`RedditDigestViewedAnalyticsRequest`)                                   |
 | `reddit:pruneDigestPosts`                                                                       | Delete a week or keep the newest N weeks (`PruneDigestOptions`)                           |
+| `reddit:exportDigest`                                                                           | Export Reddit Digest settings and posts to a JSON file (`RedditDigestExportResult`)       |
 | `reddit:validateDigestSubreddit` / `reddit:syncDigestSubreddits`                                | Validate a subreddit name; sync the digest subreddit list                                 |
 | `reddit:getSavedPostsSummary`                                                                   | Recent saved posts for the dashboard widget (`SavedPostSummary[]`)                        |
 | `reddit:getSavedPosts`                                                                          | Search/filter/paginate saved posts (`SavedPost`)                                          |

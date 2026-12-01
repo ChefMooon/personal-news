@@ -24,6 +24,7 @@ export interface FeatureManifestEntry {
   needsSetup: boolean;
   setupHint: string | null;
   enabledWhenUnset: boolean;
+  deprecated?: boolean;
   settingsTabId: string;
   storage: FeatureStorage;
 }
@@ -47,6 +48,7 @@ export const FEATURE_MANIFEST: readonly FeatureManifestEntry[] = [
     needsSetup: false,
     setupHint: null,
     enabledWhenUnset: true,
+    deprecated: true,
     settingsTabId: "reddit-digest",
     storage: { kind: "setting", key: "reddit_digest_enabled" },
   },
@@ -117,5 +119,5 @@ export function isFeatureFlagValueEnabled(
 }
 
 export function isSelectedByDefault(entry: FeatureManifestEntry): boolean {
-  return !entry.needsSetup;
+  return !entry.needsSetup && !entry.deprecated;
 }

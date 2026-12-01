@@ -1,6 +1,52 @@
 import { describe, expect, it } from "vitest";
 import type { WidgetLayout } from "../../../../shared/ipc-types";
-import { getWidgetPositionOptions } from "../AddWidgetModal";
+import type { RendererModule } from "../../modules/registry";
+import {
+  getSelectableWidgetModules,
+  getWidgetPositionOptions,
+} from "../AddWidgetModal";
+
+const DummyWidget = () => null;
+
+const SAMPLE_MODULES: RendererModule[] = [
+  { id: "youtube", displayName: "YouTube", widget: DummyWidget },
+  { id: "reddit_digest", displayName: "Reddit Digest", widget: DummyWidget },
+  { id: "saved_posts", displayName: "Saved Posts", widget: DummyWidget },
+  { id: "sports", displayName: "Sports", widget: DummyWidget },
+  { id: "weather", displayName: "Weather", widget: DummyWidget },
+  { id: "astronomy", displayName: "Astronomy", widget: DummyWidget },
+  { id: "legacy_widget", displayName: "Legacy", widget: DummyWidget },
+];
+
+describe("getSelectableWidgetModules", () => {
+  it("excludes deprecated reddit_digest even when all features are enabled", () => {
+    const modules = getSelectableWidgetModules(() => true, SAMPLE_MODULES);
+    const ids = modules.map((mod) => mod.id);
+
+    expect(ids).not.toContain("reddit_digest");
+    expect(ids).toEqual([
+      "youtube",
+      "saved_posts",
+      "sports",
+      "weather",
+      "astronomy",
+      "legacy_widget",
+    ]);
+  });
+
+  it("also excludes disabled non-deprecated features", () => {
+    const modules = getSelectableWidgetModules(
+      (featureId) => featureId !== "youtube",
+      SAMPLE_MODULES,
+    );
+    const ids = modules.map((mod) => mod.id);
+
+    expect(ids).not.toContain("reddit_digest");
+    expect(ids).not.toContain("youtube");
+    expect(ids).toContain("weather");
+    expect(ids).toContain("legacy_widget");
+  });
+});
 
 describe("getWidgetPositionOptions", () => {
   it("omits disabled and hidden feature widgets but keeps enabled and non-feature widgets", () => {

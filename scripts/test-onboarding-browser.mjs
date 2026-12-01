@@ -101,7 +101,7 @@ async function verifyWizardFlow(url) {
         .getAttribute("aria-checked")) === "false",
       "Saved Posts should be unchecked by default",
     );
-    for (const name of ["Reddit Digest", "Sports", "Weather", "Astronomy"]) {
+    for (const name of ["Sports", "Weather", "Astronomy"]) {
       assert(
         (await page
           .getByRole("switch", { name: `Use ${name}` })
@@ -109,6 +109,14 @@ async function verifyWizardFlow(url) {
         `${name} should be checked by default`,
       );
     }
+    assert(
+      (await page.getByRole("switch", { name: "Use Reddit Digest" }).count()) ===
+        0 &&
+        (await wizardDialog
+          .getByText("Reddit Digest", { exact: true })
+          .count()) === 0,
+      "Deprecated Reddit Digest must not appear in the feature picker",
+    );
     assert(
       (await page.getByText("Needs setup", { exact: true }).count()) === 2,
       "Only YouTube and Saved Posts should show Needs setup",
@@ -149,11 +157,6 @@ async function verifyWizardFlow(url) {
       .waitFor();
     await wizardDialog.getByRole("button", { name: "Continue" }).click();
 
-    await page.getByLabel("Add a subreddit").fill("r/News_Test");
-    await page.getByRole("button", { name: "Add", exact: true }).click();
-    await page.getByText("r/news_test", { exact: true }).waitFor();
-    await wizardDialog.getByRole("button", { name: "Continue" }).click();
-
     await page.getByLabel("YouTube Data API key").fill("test-api-key");
     await page.getByRole("button", { name: "Save key" }).click();
     await page
@@ -192,7 +195,6 @@ async function verifyWizardFlow(url) {
       "Weather",
       "Astronomy",
       "Sports",
-      "Reddit Digest",
       "YouTube",
       "Saved Posts",
     ]) {
@@ -228,23 +230,6 @@ async function verifyWizardFlow(url) {
       ...window.__rendererBrowserCalls,
     ]);
     assert(
-      setupCalls.some(
-        (call) =>
-          call.channel === "reddit:validateDigestSubreddit" &&
-          call.args[0] === "news_test",
-      ),
-      "Reddit setup did not validate the normalized subreddit",
-    );
-    assert(
-      setupCalls.some(
-        (call) =>
-          call.channel === "settings:set" &&
-          call.args[0] === "reddit_digest_subreddits" &&
-          call.args[1] === '["news_test"]',
-      ),
-      "Reddit setup did not persist the normalized subreddit list",
-    );
-    assert(
       !setupCalls.some(
         (call) => call.channel === "reddit:syncDigestSubreddits",
       ),
@@ -274,7 +259,7 @@ async function verifyWizardFlow(url) {
             : `${call.args[0]}:${call.args[1]}`,
         )
         .join(",") ===
-        "youtube_enabled:true,reddit_digest_enabled:true,saved_posts_enabled:true,sports_enabled:true,weather_enabled:true,astronomy:true",
+        "youtube_enabled:true,reddit_digest_enabled:false,saved_posts_enabled:true,sports_enabled:true,weather_enabled:true,astronomy:true",
       `Feature values were not applied in manifest order: ${JSON.stringify(featureSetCallsBeforeFinish)}`,
     );
 
@@ -321,7 +306,11 @@ async function verifySkipSetup(url) {
         (call) =>
           call.kind === "invoke" &&
           call.channel === "settings:set" &&
-          ["youtube_enabled", "saved_posts_enabled"].includes(call.args[0]),
+          [
+            "youtube_enabled",
+            "reddit_digest_enabled",
+            "saved_posts_enabled",
+          ].includes(call.args[0]),
       ),
     );
     assert(
@@ -330,6 +319,13 @@ async function verifySkipSetup(url) {
           call.args[0] === "youtube_enabled" && call.args[1] === "false",
       ),
       "Skip setup must persist the YouTube default as disabled",
+    );
+    assert(
+      calls.some(
+        (call) =>
+          call.args[0] === "reddit_digest_enabled" && call.args[1] === "false",
+      ),
+      "Skip setup must persist deprecated Reddit Digest as disabled",
     );
     assert(
       calls.some(
@@ -371,7 +367,7 @@ async function verifyAstronomyOnlyLocationCopy(url) {
       name: "Welcome to Personal News",
     });
     await wizardDialog.waitFor();
-    for (const name of ["Weather", "Sports", "Reddit Digest"]) {
+    for (const name of ["Weather", "Sports"]) {
       await page.getByRole("switch", { name: `Use ${name}` }).click();
     }
     await wizardDialog.getByRole("button", { name: "Continue" }).click();
@@ -429,8 +425,6 @@ async function verifySkippedDetailsAndEmptyStates(url) {
     await page.getByRole("button", { name: "Skip for now" }).click();
     await page.getByLabel("Search for a team").waitFor();
     await page.getByRole("button", { name: "Skip for now" }).click();
-    await page.getByLabel("Add a subreddit").waitFor();
-    await page.getByRole("button", { name: "Skip for now" }).click();
     await page.getByLabel("YouTube Data API key").waitFor();
     await page.getByRole("button", { name: "Skip for now" }).click();
     await page.getByRole("button", { name: "Set up now" }).waitFor();
@@ -445,7 +439,6 @@ async function verifySkippedDetailsAndEmptyStates(url) {
       "Weather",
       "Astronomy",
       "Sports",
-      "Reddit Digest",
       "YouTube",
       "Saved Posts",
     ]) {
@@ -457,34 +450,26 @@ async function verifySkippedDetailsAndEmptyStates(url) {
     await page.getByRole("button", { name: "Finish" }).click();
     await wizardDialog.waitFor({ state: "hidden" });
 
+    assert(
+      (await page.evaluate(() =>
+        window.api.invoke("settings:get", "reddit_digest_enabled"),
+      )) === "false",
+      "Finishing onboarding on a fresh install must save reddit_digest_enabled as false",
+    );
+
     const youtubeTab = page.locator(
       '[data-dashboard-tab-id="pn_dev_fixture_dashboard_youtube"]',
-    );
-    const redditTab = page.locator(
-      '[data-dashboard-tab-id="pn_dev_fixture_dashboard_reddit_digest"]',
     );
     const youtubeFixture = await page.evaluate(
       () => window.__rendererBrowserFixtures.evidence.youtube[0],
     );
-    const redditFixture = await page.evaluate(
-      () => window.__rendererBrowserFixtures.evidence.reddit_digest[0],
-    );
     await youtubeTab.click();
     await page.getByText(youtubeFixture, { exact: true }).first().waitFor();
-    await redditTab.click();
-    await page.getByText(redditFixture, { exact: true }).first().waitFor();
 
     await page.evaluate(() => {
       const invoke = window.api.invoke.bind(window.api);
       window.api.invoke = (channel, ...args) => {
         if (channel === "youtube:getChannels") return Promise.resolve([]);
-        if (channel === "reddit:getDigestPosts") return Promise.resolve([]);
-        if (
-          channel === "settings:get" &&
-          args[0] === "reddit_digest_subreddits"
-        ) {
-          return Promise.resolve("[]");
-        }
         return invoke(channel, ...args);
       };
     });
@@ -494,15 +479,6 @@ async function verifySkippedDetailsAndEmptyStates(url) {
     await page
       .getByText(
         "Finish YouTube setup: add your API key and channels in Settings → YouTube.",
-        { exact: true },
-      )
-      .first()
-      .waitFor();
-    await redditTab.click();
-    await page.evaluate(() => window.__rendererBrowserEmit("reddit:updated"));
-    await page
-      .getByText(
-        "Finish Reddit Digest setup: add subreddits in Settings → Reddit Digest.",
         { exact: true },
       )
       .first()
@@ -530,9 +506,7 @@ async function verifyDefaultSelectionSummary(url) {
     onboardingRequired: true,
     currentReleaseNotes: null,
     weatherLocations: [{ id: "test-location" }],
-    settingsOverrides: {
-      reddit_digest_subreddits: "[]",
-    },
+    sportsTeamsOverride: [],
   });
   try {
     const wizardDialog = page.getByRole("dialog", {
@@ -543,8 +517,6 @@ async function verifyDefaultSelectionSummary(url) {
     await page.getByRole("heading", { name: "Where are you?" }).waitFor();
     await wizardDialog.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Search for a team").waitFor();
-    await wizardDialog.getByRole("button", { name: "Continue" }).click();
-    await page.getByLabel("Add a subreddit").waitFor();
     await page.getByRole("button", { name: "Skip for now" }).click();
 
     await page.getByRole("heading", { name: "You're all set" }).waitFor();
@@ -563,7 +535,7 @@ async function verifyDefaultSelectionSummary(url) {
       `Weather should be ready with a saved location; got: ${readyText}`,
     );
     await needsSetupSection
-      .getByText("Reddit Digest — Finish in Settings → Reddit Digest", {
+      .getByText("Sports — Finish in Settings → Sports", {
         exact: true,
       })
       .waitFor();
@@ -669,7 +641,6 @@ async function verifyInterruptedWizardResumesSelection(url) {
     await page.getByRole("switch", { name: "Use YouTube" }).waitFor();
     for (const [feature, expectedEnabled] of [
       ["YouTube", true],
-      ["Reddit Digest", true],
       ["Saved Posts", false],
       ["Sports", false],
       ["Weather", true],
@@ -682,6 +653,11 @@ async function verifyInterruptedWizardResumesSelection(url) {
         `${feature} selection was not restored after reloading`,
       );
     }
+    assert(
+      (await page.getByRole("switch", { name: "Use Reddit Digest" }).count()) ===
+        0,
+      "Deprecated Reddit Digest must not appear after reloading",
+    );
     assert(
       (await page.evaluate(() =>
         window.__rendererBrowserCalls.some(
@@ -704,7 +680,7 @@ async function verifyInterruptedWizardResumesSelection(url) {
     );
     for (const [key, expected] of [
       ["youtube_enabled", "true"],
-      ["reddit_digest_enabled", "true"],
+      ["reddit_digest_enabled", "false"],
       ["saved_posts_enabled", "false"],
       ["sports_enabled", "false"],
       ["weather_enabled", "true"],
