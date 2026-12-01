@@ -4,7 +4,7 @@ An Electron desktop application that brings YouTube, Reddit, saved links, and ma
 
 See [Security and privacy](docs/SECURITY.md) for information about local storage, network connections, credentials, and scripts.
 
-> **AI-assisted development:** This project was made with the assistance of AI tools during development, with human design and review by the maintainer. Expect possible imperfections; please report issues you find.
+> **AI disclosure:** This software was built with AI assistance under human design and review. Found a problem? Please report it.
 
 ## Screenshots
 
