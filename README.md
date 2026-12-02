@@ -10,6 +10,8 @@ See [Security and privacy](docs/SECURITY.md) for information about local storage
 
 ![Personal News Dashboard light theme](docs/images/dashboard-light.png)
 
+[More screenshots](docs/screenshots.md)
+
 ## Features
 
 - **Unified Dashboard**: View all your content sources in one place with a customizable layout
