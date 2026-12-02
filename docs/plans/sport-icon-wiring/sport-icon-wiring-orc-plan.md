@@ -103,4 +103,7 @@ Cost summary
 ### 5. Review fix (2026-11-26)
 /code-review (run by the session) found 4 nits; the user chose to fix only the fragile icon test. Sent to the implementer (dispatch ctx_98aa9e57b8f1): stable `data-sport-icon` attribute on each icon, test asserts it. Result: done; typecheck and sports tests pass (8 files, 73 tests). Skipped as intentional: solid hockey vs outlined balls, duplicate source SVGs, "Hockey" label change.
 cost: stage=fixes harness=codex model=gpt-6.1-terra/medium time=n/a usage=n/a
+### 6. Completed (2026-11-26)
+Completion date recorded retrospectively on 2026-12-02 from the completed entry and subsequent review fix above; recorded open issues remain unchanged.
+
 <!-- run-log-end -->

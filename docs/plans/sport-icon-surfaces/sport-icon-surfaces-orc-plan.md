@@ -133,4 +133,7 @@ Cost summary
 - review: claude orc-phase-verifier sonnet/medium (subagent), usage n/a
 - fixes: codex gpt-6.1-terra/medium, 3m42s, usage n/a
 - total worker time: 14m02s · plan size L, 15 files
+### 7. Completed (2026-11-26)
+Completion date recorded retrospectively on 2026-12-02 from the fixes and completion summary above; recorded open issues remain unchanged.
+
 <!-- run-log-end -->

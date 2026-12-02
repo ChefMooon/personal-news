@@ -561,4 +561,7 @@ Replace the string-item release-notes model with the canonical `release-notes-md
   - fixes: codex gpt-6.1-terra/medium, ~8m, +7% session / +1% weekly
   - totals: ~74m wall time across stages; usage deltas are Codex-only and approximate. Plan size L (6 phases, 34 files).
 
+### 8. Completed (2026-11-17)
+Completion date recorded retrospectively on 2026-12-02 from the fixes and wrap-up, including the recorded manual verification gaps above; recorded open issues remain unchanged.
+
 <!-- run-log-end -->

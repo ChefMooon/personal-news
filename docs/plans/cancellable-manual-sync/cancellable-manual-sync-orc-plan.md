@@ -549,4 +549,7 @@ Main gets a pure, testable sync registry, one entry per source key. It owns the 
 - Open issues: manual visual check (light/dark, narrow widths) not performed; label-in-name mismatch on text buttons (plan-derived).
 - Cost summary: plan ~10m40s (sonnet/high, +13% session); implement codex terra/medium ~1h23m (+44% session, +7% weekly); review1 claude sonnet/high ~4m; fixes codex ~10m; review2 sonnet/low (n/a). Plan size XL.
 
+### 8. Completed (2026-11-19)
+Completion date recorded retrospectively on 2026-12-02 from the re-review and wrap-up above; recorded open issues remain unchanged.
+
 <!-- run-log-end -->

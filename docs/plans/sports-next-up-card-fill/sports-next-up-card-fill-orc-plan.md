@@ -209,4 +209,7 @@ Review: 1 round (Claude verifier, sonnet), verdict PARTIAL; F1, F2, F3 applied.
 Models: implementer claude sonnet medium, working directly with no subagents on both the main run and the fixes, despite the 3-phase plan.
 Open issues: Electron sports regression not run; the edit-mode preview still renders nothing when no game is today (out of scope by decision).
 
+### 7. Completed (2026-11-16)
+Completion date recorded retrospectively on 2026-12-02 from the fixes and wrap-up, including the unrun Electron regression above; recorded open issues remain unchanged.
+
 <!-- run-log-end -->

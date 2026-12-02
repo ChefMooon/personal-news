@@ -120,4 +120,7 @@ Header tooltips, filters, analytics, tags and metadata; IPC/shared contracts, ma
 - Cost summary: plan 1m47s (gpt-6.1-terra/medium); implement codex +10% session, ~29m; review claude sonnet/medium subagent (usage n/a); fixes codex +3% session. Size M.
 - Open: interactive preview checks (tooltip hover/focus, menu, peek, real external link launch) not performed.
 
+### 6. Completed (2026-11-26)
+Completion date recorded retrospectively on 2026-12-02 from the fixes and final summary, including the recorded preview gaps above; recorded open issues remain unchanged.
+
 <!-- run-log-end -->

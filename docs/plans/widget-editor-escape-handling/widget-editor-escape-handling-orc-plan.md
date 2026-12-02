@@ -149,4 +149,7 @@ Reviewer: Claude `phase-verifier` subagent. Verdict: PASSED. It reran typecheck,
 
 ### 4. Wrap-up (2026-11-12)
 Built: shared `useEditorEscape` hook adopted by all six widgets, a predicate unit test, and a Weather browser scenario (Select, alert dialog, text field). Checks all passed. One review round, clean. Models: Copilot orchestrator gpt-6-luna/medium, subagents gpt-6-luna only. Nothing committed.
+### 5. Completed (2026-11-12)
+Completion date recorded retrospectively on 2026-12-02 from the implementation, review and wrap-up above; recorded open issues remain unchanged.
+
 <!-- run-log-end -->

@@ -142,4 +142,7 @@ Reviewer: orc-phase-verifier (sonnet/medium). Verdict: passed. 20 claims spot-ch
 ### 4. Wrap-up (2026-11-30)
 Nothing committed; commit decision handed to owner.
 
+### 5. Completed (2026-11-30)
+Completion date recorded retrospectively on 2026-12-02 from the implementation, review and wrap-up above; recorded open issues remain unchanged.
+
 <!-- run-log-end -->
