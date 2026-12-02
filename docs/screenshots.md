@@ -20,7 +20,7 @@ These screenshots use synthetic fixture data.
 
 ## Astronomy details
 
-![Astronomy details showing the moon, horizon, and planets](images/astronomy-light.png)
+![Astronomy details showing the Moon phase, Sun and Moon positions, and a global event.](images/astronomy-light.png)
 
 ## Script Manager
 
