@@ -5,7 +5,7 @@
 //   npm run capture:readme-screenshots
 //   node scripts/capture-readme-screenshots.mjs --features [sports astronomy]
 //
-// Output: docs/images/dashboard-light.png and docs/images/dashboard-dark.png
+// Output: dashboard or feature light/dark pairs in docs/images/.
 // Edit SHOWCASE_LAYOUT below to change what the screenshots show.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -93,8 +93,10 @@ try {
   await mkdir(outputDir, { recursive: true });
   browser = await chromium.launch({ headless: true });
   if (process.argv.includes("--features")) {
+    const featureText = new Map();
+    for (const theme of ["light", "dark"]) {
     const context = await browser.newContext({
-      colorScheme: "light",
+      colorScheme: theme,
       viewport: VIEWPORT,
       deviceScaleFactor: 1,
     });
@@ -190,17 +192,18 @@ try {
         throw new Error(`Unexpected dialog on ${name}`);
       if (
         (await page.evaluate(() => document.documentElement.dataset.theme)) !==
-        "light"
+        theme
       )
-        throw new Error(`Expected light theme on ${name}`);
+        throw new Error(`Expected ${theme} theme on ${name}`);
       if (errors.length)
         throw new Error(`Page errors (${name}): ${errors.join("; ")}`);
-      await page.screenshot({
-        path: path.join(outputDir, `${name}-light.png`),
-      });
-      console.log(`Saved ${name}-light.png`);
+      const text = await page.locator("main").first().innerText();
+      if (theme === "light") featureText.set(name, text);
+      else if (featureText.get(name) !== text) throw new Error(`Main text differs for ${name}`);
+      captures.set(`${name}-${theme}`, await page.screenshot());
     }
     await context.close();
+    }
   } else
     for (const theme of ["light", "dark"]) {
       const context = await browser.newContext({
@@ -243,7 +246,18 @@ try {
   await server.close();
 }
 
-if (captures.size) {
+if (captures.size && process.argv.includes("--features")) {
+  const dimensions = (png) => [png.readUInt32BE(16), png.readUInt32BE(20)];
+  for (const [key, png] of captures) {
+    if (!key.endsWith("-light")) continue;
+    const name = key.slice(0, -6);
+    const light = dimensions(png);
+    const dark = dimensions(captures.get(`${name}-dark`));
+    if (light[0] !== dark[0] || light[1] !== dark[1]) throw new Error(`Dimensions differ for ${name}`);
+    console.log(`${name}: ${light.join("x")}; main text matches`);
+  }
+  for (const [key, png] of captures) await writeFile(path.join(outputDir, `${key}.png`), png);
+} else if (captures.size) {
   const dimensions = (png) => [png.readUInt32BE(16), png.readUInt32BE(20)];
   const light = dimensions(captures.get("light"));
   const dark = dimensions(captures.get("dark"));

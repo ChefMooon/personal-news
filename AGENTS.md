@@ -51,7 +51,7 @@ Useful references include `src/main/index.ts`, `src/main/ipc/index.ts`, `src/sha
 
 ## Test and Validation Commands
 
-- `npm run capture:readme-screenshots` regenerates the README light and dark images used by the README `<picture>` block; run it after a visible dashboard UI change.
+- `npm run capture:readme-screenshots` regenerates dashboard light and dark images; `--features` captures feature light and dark pairs; run it after a visible dashboard UI change.
 
 - For renderer-only changes, start with the standalone browser workflow. Run
   `npm run dev:renderer-browser` for a persistent localhost preview with
