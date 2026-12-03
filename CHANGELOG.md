@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 The format follows Keep a Changelog, and this project uses Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- Added a progress ring and progress details to Sports sync controls.
+
+### Fixed
+
+- Sports startup refresh now honors the stale-minutes setting, and one failed league no longer forces a full re-sync on every launch.
+
 ## [1.7.0] - 2026-12-01
 
 ### Added

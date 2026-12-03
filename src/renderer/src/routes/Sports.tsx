@@ -374,6 +374,7 @@ export default function SportsPage(): React.ReactElement {
             <div className="flex flex-wrap items-center gap-2">
               <SyncButton
                 status={syncButton.status}
+                progress={syncButton.progress}
                 onClick={() => void syncButton.onClick()}
                 variant="button"
                 buttonVariant="outline"

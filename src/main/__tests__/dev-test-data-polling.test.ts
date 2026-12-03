@@ -490,7 +490,7 @@ describe("automatic polling with development fixtures", () => {
     ).toHaveBeenCalledTimes(6);
   });
 
-  it("isolates league failures and does not mark a partial refresh current", async () => {
+  it("isolates league failures and records a partial refresh attempt", async () => {
     addEnabledSportsLeague("league-fails");
     addEnabledSportsLeague("league-succeeds");
     setSetting("sports_enabled", "false");
@@ -511,9 +511,9 @@ describe("automatic polling with development fixtures", () => {
     ).toHaveBeenCalledTimes(4);
     expect(
       database
-        .prepare("SELECT 1 FROM sports_cache_meta WHERE sport = 'Basketball'")
+        .prepare("SELECT fetched_at FROM sports_cache_meta WHERE sport = 'Basketball'")
         .get(),
-    ).toBeUndefined();
+    ).toEqual({ fetched_at: Math.floor(Date.now() / 1000) });
   });
 
   it("does not advance cache metadata when all enabled leagues fail", async () => {

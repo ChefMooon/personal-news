@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { IPC, type SyncKey, type SyncStateSnapshot } from "../../../shared/ipc-types";
+import { IPC, type SyncKey, type SyncProgress, type SyncStateSnapshot } from "../../../shared/ipc-types";
 
 export type SyncStatus = "idle" | "syncing" | "stopping";
 
@@ -66,6 +66,26 @@ export function deriveSyncStatus(
   return "idle";
 }
 
+export function deriveSyncProgress(
+  runs: SyncStateSnapshot["runs"],
+  keys: readonly SyncKey[],
+): SyncProgress | null {
+  const matchingRuns = runs.filter((run) => keys.includes(run.key));
+  if (
+    matchingRuns.length === 0 ||
+    matchingRuns.some((run) => !run.progress || run.progress.total <= 0)
+  )
+    return null;
+  // This sums only currently active runs, so the aggregate can move backwards when completed runs leave the snapshot.
+  return matchingRuns.reduce<SyncProgress>(
+    (sum, run) => ({
+      completed: sum.completed + run.progress!.completed,
+      total: sum.total + run.progress!.total,
+    }),
+    { completed: 0, total: 0 },
+  );
+}
+
 export function deriveSyncButtonStatus(
   sharedStatus: SyncStatus,
   localPending: boolean,
@@ -96,10 +116,12 @@ export function useSyncState(keys: readonly SyncKey[]) {
     getSyncStateSnapshot,
   );
   const status = deriveSyncStatus(current.runs, stableKeys, false);
+  const progress =
+    status === "syncing" ? deriveSyncProgress(current.runs, stableKeys) : null;
   const cancelForKeys = useCallback(async () => {
     return cancelSync(stableKeys);
   }, [stableKeys]);
-  return { status, cancelSync: cancelForKeys };
+  return { status, progress, cancelSync: cancelForKeys };
 }
 
 export function useSyncButton<T>({
@@ -111,7 +133,7 @@ export function useSyncButton<T>({
   start: () => Promise<T>;
   onSettled?: (result: T) => void | Promise<void>;
 }) {
-  const { status: sharedStatus, cancelSync: cancel } = useSyncState(keys);
+  const { status: sharedStatus, progress: sharedProgress, cancelSync: cancel } = useSyncState(keys);
   const [localPending, setLocalPending] = useState(false);
   const [stopRequested, setStopRequested] = useState(false);
   const status = deriveSyncButtonStatus(sharedStatus, localPending, stopRequested);
@@ -163,5 +185,5 @@ export function useSyncButton<T>({
     }
   }, [handleCancel, onSettled, start, status]);
 
-  return { status, onClick };
+  return { status, progress: status === "syncing" ? sharedProgress : null, onClick };
 }

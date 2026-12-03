@@ -626,6 +626,7 @@ export function SportsSettingsTab(): React.ReactElement {
                 buttonVariant="outline"
                 size="sm"
                 status={scoresSync.status}
+                progress={scoresSync.progress}
                 onClick={scoresSync.onClick}
                 idleLabel="Refresh scores"
               />
@@ -634,6 +635,7 @@ export function SportsSettingsTab(): React.ReactElement {
                 buttonVariant="outline"
                 size="sm"
                 status={badgesSync.status}
+                progress={badgesSync.progress}
                 onClick={badgesSync.onClick}
                 idleLabel="Refresh badges/logos"
               />

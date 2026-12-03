@@ -222,6 +222,13 @@ preferences. Cancellation feedback uses the shared progress copy, such as
 “Stopped, 1 of 3 updated.” A cancelled Weather refresh must release its manual
 refresh cooldown.
 
+For Sports sync, show a compact progress ring once the source reports a known
+total. Until the total is known, keep the spinner. Include the exact secondary
+tooltip text “Syncing N of M” when progress is known. Announce progress at
+quartile boundaries instead of on every item. Other sources retain the
+spinner. Under reduced motion, suppress spinner animation and the ring's
+progress transition.
+
 Make the states that apply to the widget distinct and understandable:
 
 - **Loading:** distinguish the initial load from a background refresh. When

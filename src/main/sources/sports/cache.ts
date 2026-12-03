@@ -884,6 +884,16 @@ export function getCacheMeta(
   return row ? { fetchedAt: row.fetched_at } : null;
 }
 
+/** Cache timestamps are persisted in seconds; freshness thresholds are minutes. */
+export function isCacheFresh(
+  meta: { fetchedAt: number } | null,
+  nowMs: number,
+  staleMinutes: number,
+): boolean {
+  if (!meta) return false;
+  return nowMs / 1000 - meta.fetchedAt < staleMinutes * 60;
+}
+
 export function upsertCacheMeta(
   db: Database.Database,
   sport: string,

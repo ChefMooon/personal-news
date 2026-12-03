@@ -274,7 +274,11 @@ export function useSportsWidgetData(selectedSports: string[]) {
     }
   }, [loadData, selectedSports]);
 
-  const { status, onClick: onSyncClick } = useSyncButton({
+  const {
+    status,
+    progress: syncProgress,
+    onClick: onSyncClick,
+  } = useSyncButton({
     keys: selectedSports.map((sport) => sportsKey(sport as SupportedSport)),
     start: startRefresh,
   });
@@ -292,6 +296,7 @@ export function useSportsWidgetData(selectedSports: string[]) {
     loading,
     refreshing,
     syncStatus: status,
+    syncProgress,
     onSyncClick,
     refreshError,
     setRefreshError,

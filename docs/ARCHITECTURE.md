@@ -64,7 +64,7 @@ The channel registry, allowlist mechanics, and ownership are in [architecture/ip
 | `src/main/security/`           | `ipc-policy.ts` (allowlists, sender checks), `network.ts` (bounded fetch)                |
 | `src/main/settings/`           | `store.ts`, key/value access to the `settings` table                                     |
 | `src/main/sources/`            | Module registry, one folder per source, shared link/metadata helpers                     |
-| `src/main/sync/`               | Sync registry: one run per key, manual/scheduled origin, cancellation, progress          |
+| `src/main/sync/`               | Sync registry: one run per key, manual/scheduled origin, cancellation, optional progress |
 | `src/main/features/`           | Feature enablement state, dispatcher, and hooks for enable/disable                       |
 | `src/main/onboarding/`         | First-run onboarding state                                                               |
 | `src/main/notifications/`      | Desktop notification preferences and emitters                                            |
@@ -184,7 +184,7 @@ The Reddit module polls the configured ntfy topic for shared links using a persi
 3. The hook stores the result in React state. Hooks that need live updates subscribe with `window.api.on(...)` inside an effect and return the unsubscribe function as cleanup.
 4. When a push event arrives, the hook re-invokes the query rather than trusting an event payload.
 
-Long refreshes (YouTube, saved posts, sports, weather, astronomy) share the sync registry in `src/main/sync/` and its state events, which feed `useSyncState` in the renderer.
+Long refreshes (YouTube, saved posts, sports, weather, astronomy) share the sync registry in `src/main/sync/` and its state events, which feed `useSyncState` in the renderer. When a source reports progress, the registry publishes the latest completed and total counts in `SyncRunState`; the shared sync control presents known progress and falls back to a spinner when counts are unavailable.
 
 ---
 

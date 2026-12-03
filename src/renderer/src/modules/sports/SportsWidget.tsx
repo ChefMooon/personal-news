@@ -62,6 +62,7 @@ function SportsWidget(): React.ReactElement {
     refreshError,
     refreshNow,
     syncStatus,
+    syncProgress,
     onSyncClick,
     leaguesById,
     enabledTeams,
@@ -173,6 +174,7 @@ function SportsWidget(): React.ReactElement {
             </p>
             <SyncButton
               status={syncStatus}
+              progress={syncProgress}
               onClick={onSyncClick}
               idleLabel="Refresh sports data"
             />

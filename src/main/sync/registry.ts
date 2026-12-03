@@ -73,7 +73,10 @@ export class SyncRegistry {
   private seq = 0;
 
   getSnapshot(): SyncStateSnapshot {
-    return { seq: this.seq, runs: [...this.entries.values()].map(({ state }) => ({ ...state })) };
+    return { seq: this.seq, runs: [...this.entries.values()].map(({ state }) => ({ ...state,
+        ...(state.progress ? { progress: { ...state.progress } } : {}),
+      })),
+    };
   }
 
   subscribe(listener: (snapshot: SyncStateSnapshot) => void): () => void {
@@ -106,8 +109,8 @@ export class SyncRegistry {
     const progress = (): SyncProgress => ({ total: entry.total ?? 0, completed: entry.completed });
     const context: SyncContext = {
       key, origin, signal: controller.signal,
-      setTotal: (total) => { entry.total = Math.max(0, Math.floor(total)); this.broadcast(); },
-      unitDone: (committed = true) => { entry.processed += 1; if (committed) entry.completed += 1; this.broadcast(); },
+      setTotal: (total) => { entry.total = Math.max(0, Math.floor(total)); entry.state = { ...entry.state, progress: { completed: entry.processed, total: entry.total ?? 0 } }; this.broadcast(); },
+      unitDone: (committed = true) => { entry.processed += 1; if (committed) entry.completed += 1; entry.state = { ...entry.state, progress: { completed: entry.processed, total: entry.total ?? 0 } }; this.broadcast(); },
       get progress() { return progress(); },
     };
     this.broadcast();

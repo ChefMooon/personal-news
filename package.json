@@ -74,6 +74,7 @@
     "capture:readme-screenshots": "node scripts/capture-readme-screenshots.mjs",
     "test:renderer-browser": "node scripts/test-renderer-browser.mjs",
     "test:sync-cancel-browser": "node scripts/test-sync-cancel-browser.mjs",
+    "test:sync-progress-browser": "node scripts/test-sync-progress-browser.mjs",
     "test:update-notifications": "node scripts/test-update-notifications-browser.mjs",
     "screenshot:update-toasts": "node scripts/capture-update-toasts.mjs",
     "test:whats-new-browser": "node scripts/test-whats-new-browser.mjs",

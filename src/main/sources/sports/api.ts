@@ -9,6 +9,13 @@ import { normalizeEventStatus } from "./status";
 import { isElectronHarnessRun } from "../../harness-mode";
 import { fetchBoundedText } from "../../security/network";
 import { AsyncLocalStorage } from "node:async_hooks";
+import {
+  createHostTraceSummary,
+  isTraceEnabled,
+  redactUrl,
+  trace,
+  type HostTraceSummary,
+} from "./trace";
 
 const sportsSignalStorage = new AsyncLocalStorage<AbortSignal>();
 
@@ -39,6 +46,34 @@ const requestState = new Map<
   string,
   { lastAt: number; cooldownUntil: number; queue: Promise<void> }
 >();
+const traceQueues = new Map<
+  string,
+  {
+    depth: number;
+    summary: HostTraceSummary;
+    timer?: ReturnType<typeof setTimeout>;
+  }
+>();
+let nextTraceRequestId = 1;
+let nextTraceSlotId = 1;
+
+function scheduleTraceSummary(
+  host: string,
+  queue: {
+    depth: number;
+    summary: HostTraceSummary;
+    timer?: ReturnType<typeof setTimeout>;
+  },
+): void {
+  if (queue.depth !== 0) return;
+  if (queue.timer) clearTimeout(queue.timer);
+  queue.timer = setTimeout(() => {
+    queue.timer = undefined;
+    if (queue.depth !== 0) return;
+    trace({ kind: "summary", host, ...queue.summary });
+    queue.summary = createHostTraceSummary();
+  }, 0);
+}
 const inFlightGets = new Map<string, Promise<string>>();
 const responseCache = new Map<string, { expiresAt: number; body: string }>();
 let leaguesCatalogPromise: Promise<SportLeague[]> | null = null;
@@ -324,8 +359,35 @@ function cacheResponse(url: string, body: string, ttlMs: number): void {
 async function scheduleSportsRequest<T>(
   url: string,
   task: () => Promise<T>,
+  traceRequest?: { id: number; attempt: number },
 ): Promise<T> {
   const host = new URL(url).hostname;
+  const tracing = isTraceEnabled();
+  const traceInfo = tracing ? redactUrl(url) : null;
+  const slotId = tracing ? nextTraceSlotId++ : 0;
+  const enqueuedAt = Date.now();
+  const traceQueue = tracing
+    ? (traceQueues.get(host) ?? { depth: 0, summary: createHostTraceSummary() })
+    : undefined;
+  if (traceQueue) {
+    if (traceQueue.timer) {
+      clearTimeout(traceQueue.timer);
+      traceQueue.timer = undefined;
+    }
+    traceQueue.depth += 1;
+    traceQueue.summary.requests += 1;
+    traceQueues.set(host, traceQueue);
+    trace({
+      kind: "slot",
+      phase: "enqueue",
+      id: slotId,
+      requestId: traceRequest?.id,
+      attempt: traceRequest?.attempt,
+      host,
+      path: traceInfo!.path,
+      queueDepth: traceQueue.depth,
+    });
+  }
   const minimumInterval =
     isElectronHarnessRun() &&
     new URL(url).origin === new URL(SPORTS_DB_BASE_URL).origin
@@ -348,66 +410,202 @@ async function scheduleSportsRequest<T>(
   const signal = sportsSignalStorage.getStore();
   const abortError = () => signal?.reason ?? new DOMException("The operation was aborted", "AbortError");
   let holdSlotUntilPreviousSettles = false;
+  let slotFinished = false;
+  let finishDeferred = false;
+  let queueMs = 0;
+  let throttleStartedAt: number | undefined;
+  let throttleMs = 0;
+  let throttleAccounted = false;
+  const finishSlot = () => {
+    if (slotFinished) return;
+    slotFinished = true;
+    releaseQueue();
+    if (!traceQueue) return;
+    traceQueue.depth = Math.max(0, traceQueue.depth - 1);
+    scheduleTraceSummary(host, traceQueue);
+  };
   try {
-  if (signal) {
-    holdSlotUntilPreviousSettles = true;
-    if (signal.aborted) throw abortError();
-    await new Promise<void>((resolve, reject) => {
-      const onAbort = () => { cleanup(); reject(abortError()); };
-      const cleanup = () => signal.removeEventListener("abort", onAbort);
-      signal.addEventListener("abort", onAbort, { once: true });
-      previous.then(() => { cleanup(); holdSlotUntilPreviousSettles = false; resolve(); }, (error) => { cleanup(); holdSlotUntilPreviousSettles = false; reject(error); });
-    });
-  } else await previous;
-
-  const waitMs = Math.max(
-    0,
-    state.cooldownUntil - Date.now(),
-    minimumInterval - (Date.now() - state.lastAt),
-  );
-  if (waitMs > 0) {
     if (signal) {
+      holdSlotUntilPreviousSettles = true;
       if (signal.aborted) throw abortError();
       await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => { cleanup(); resolve(); }, waitMs);
-        const onAbort = () => { clearTimeout(timer); cleanup(); reject(abortError()); };
+        const onAbort = () => {
+          cleanup();
+          reject(abortError());
+        };
         const cleanup = () => signal.removeEventListener("abort", onAbort);
         signal.addEventListener("abort", onAbort, { once: true });
+        previous.then(
+          () => {
+            cleanup();
+            holdSlotUntilPreviousSettles = false;
+            resolve();
+          },
+          (error) => {
+            cleanup();
+            holdSlotUntilPreviousSettles = false;
+            reject(error);
+          },
+        );
       });
-    } else await delay(waitMs);
-  }
+    } else await previous;
 
-  if (signal?.aborted) throw abortError();
-
-  state.lastAt = Date.now();
-
-  try {
-    const result = await task();
-    const response =
-      result instanceof Response
-        ? result
-        : result && typeof result === "object" && "response" in result
-          ? (result as { response?: unknown }).response
-          : null;
-    if (!signal?.aborted && response instanceof Response && response.status === 429) {
-      const retryAfter =
-        parseRetryAfterMs(response.headers.get("retry-after")) ?? 1_000;
-      state.cooldownUntil = Math.max(
-        state.cooldownUntil,
-        Date.now() + retryAfter,
-      );
+    queueMs = Date.now() - enqueuedAt;
+    if (traceQueue) {
+      traceQueue.summary.queueMs += queueMs;
+      trace({
+        kind: "slot",
+        phase: "queue-wait",
+        id: slotId,
+        requestId: traceRequest?.id,
+        attempt: traceRequest?.attempt,
+        host,
+        path: traceInfo!.path,
+        queueMs,
+        queueDepth: traceQueue.depth,
+      });
     }
-    return result;
-  } finally {
-    releaseQueue();
-  }
+
+    const waitMs = Math.max(
+      0,
+      state.cooldownUntil - Date.now(),
+      minimumInterval - (Date.now() - state.lastAt),
+    );
+    if (waitMs > 0 && traceQueue)
+      trace({
+        kind: "slot",
+        phase: "throttle-start",
+        id: slotId,
+        requestId: traceRequest?.id,
+        attempt: traceRequest?.attempt,
+        host,
+        path: traceInfo!.path,
+        throttleMs: waitMs,
+        queueDepth: traceQueue.depth,
+      });
+    if (waitMs > 0) {
+      throttleStartedAt = Date.now();
+      if (signal) {
+        if (signal.aborted) throw abortError();
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            cleanup();
+            resolve();
+          }, waitMs);
+          const onAbort = () => {
+            clearTimeout(timer);
+            cleanup();
+            throttleMs = Date.now() - (throttleStartedAt ?? Date.now());
+            reject(abortError());
+          };
+          const cleanup = () => signal.removeEventListener("abort", onAbort);
+          signal.addEventListener("abort", onAbort, { once: true });
+        });
+      } else await delay(waitMs);
+      throttleMs = Date.now() - (throttleStartedAt ?? Date.now());
+    }
+    if (traceQueue) {
+      traceQueue.summary.throttleMs += throttleMs;
+      throttleAccounted = true;
+    }
+
+    if (signal?.aborted) throw abortError();
+
+    state.lastAt = Date.now();
+    const taskStartedAt = Date.now();
+
+    try {
+      const result = await task();
+      const taskMs = Date.now() - taskStartedAt;
+      const response =
+        result instanceof Response
+          ? result
+          : result && typeof result === "object" && "response" in result
+            ? (result as { response?: unknown }).response
+            : null;
+      if (
+        !signal?.aborted &&
+        response instanceof Response &&
+        response.status === 429
+      ) {
+        const retryAfter =
+          parseRetryAfterMs(response.headers.get("retry-after")) ?? 1_000;
+        state.cooldownUntil = Math.max(
+          state.cooldownUntil,
+          Date.now() + retryAfter,
+        );
+        if (traceQueue) traceQueue.summary.responses429 += 1;
+      }
+      if (traceQueue) {
+        traceQueue.summary.taskMs += taskMs;
+        trace({
+          kind: "slot",
+          phase: "task",
+          id: slotId,
+          requestId: traceRequest?.id,
+          attempt: traceRequest?.attempt,
+          host,
+          path: traceInfo!.path,
+          queueMs,
+          throttleMs,
+          taskMs,
+          queueDepth: traceQueue.depth,
+          status: response instanceof Response ? response.status : undefined,
+          outcome: signal?.aborted ? "abort" : "ok",
+        });
+      }
+      return result;
+    } catch (error) {
+      const taskMs = Date.now() - taskStartedAt;
+      if (traceQueue) traceQueue.summary.taskMs += taskMs;
+      const outcome = signal?.aborted
+        ? "abort"
+        : error instanceof Error && error.name === "AbortError"
+          ? "timeout"
+          : "error";
+      if (traceQueue)
+        trace({
+          kind: "slot",
+          phase: "task",
+          id: slotId,
+          requestId: traceRequest?.id,
+          attempt: traceRequest?.attempt,
+          host,
+          path: traceInfo!.path,
+          queueMs,
+          throttleMs,
+          taskMs,
+          queueDepth: traceQueue.depth,
+          outcome,
+        });
+      throw error;
+    }
   } catch (error) {
     if (holdSlotUntilPreviousSettles) {
-      void previous.then(releaseQueue, releaseQueue);
-    } else {
-      releaseQueue();
+      void previous.then(finishSlot, finishSlot);
+      finishDeferred = true;
+    }
+    if (traceQueue) {
+      if (throttleStartedAt !== undefined && throttleMs === 0)
+        throttleMs = Date.now() - throttleStartedAt;
+      if (!throttleAccounted) traceQueue.summary.throttleMs += throttleMs;
+      trace({
+        kind: "slot",
+        phase: "outcome",
+        id: slotId,
+        requestId: traceRequest?.id,
+        attempt: traceRequest?.attempt,
+        host,
+        path: traceInfo!.path,
+        queueMs: queueMs || Date.now() - enqueuedAt,
+        throttleMs,
+        queueDepth: traceQueue.depth,
+        outcome: signal?.aborted ? "abort" : "error",
+      });
     }
     throw error;
+  } finally {
+    if (!finishDeferred && !slotFinished) finishSlot();
   }
 }
 
@@ -428,41 +626,77 @@ async function fetchText(url: string): Promise<string> {
   const pending = signal ? undefined : inFlightGets.get(url);
   if (pending) return pending;
   const task = (async () => {
+    const tracing = isTraceEnabled();
+    const traceId = tracing ? nextTraceRequestId++ : 0;
+    const traceUrl = tracing ? redactUrl(url) : null;
     let lastError: unknown;
     for (let attempt = 0; attempt <= SPORTS_API_MAX_RETRIES; attempt += 1) {
       let timeout: ReturnType<typeof setTimeout> | undefined;
       let controller: AbortController | undefined;
       let relayAbort: (() => void) | undefined;
+      let timedOut = false;
       try {
-        const result = await scheduleSportsRequest(url, () => {
-          controller = new AbortController();
-          relayAbort = () => controller?.abort(signal?.reason);
-          if (signal?.aborted) relayAbort();
-          else signal?.addEventListener("abort", relayAbort, { once: true });
-          timeout = setTimeout(() => controller?.abort(), SPORTS_API_TIMEOUT_MS);
-          return fetchBoundedText(url, {
-            headers: { Accept: "application/json" },
-            signal: controller.signal,
-            timeoutMs: SPORTS_API_TIMEOUT_MS,
-            maxBytes: 2_000_000,
-            maxRedirects: 3,
-            validateRedirect: (from, to) => {
-              if (SPORTS_DB_BASE_URL !== DEFAULT_SPORTS_DB_BASE_URL) {
-                return from.origin === to.origin;
-              }
-              return /(^|\.)(thesportsdb\.com|espn\.com)$/i.test(to.hostname);
-            },
-          });
-        });
+        const result = await scheduleSportsRequest(
+          url,
+          () => {
+            controller = new AbortController();
+            relayAbort = () => controller?.abort(signal?.reason);
+            if (signal?.aborted) relayAbort();
+            else signal?.addEventListener("abort", relayAbort, { once: true });
+            timeout = setTimeout(() => {
+              timedOut = true;
+              controller?.abort();
+            }, SPORTS_API_TIMEOUT_MS);
+            return fetchBoundedText(url, {
+              headers: { Accept: "application/json" },
+              signal: controller.signal,
+              timeoutMs: SPORTS_API_TIMEOUT_MS,
+              maxBytes: 2_000_000,
+              maxRedirects: 3,
+              validateRedirect: (from, to) => {
+                if (SPORTS_DB_BASE_URL !== DEFAULT_SPORTS_DB_BASE_URL) {
+                  return from.origin === to.origin;
+                }
+                return /(^|\.)(thesportsdb\.com|espn\.com)$/i.test(to.hostname);
+              },
+            });
+          },
+          { id: traceId, attempt: attempt + 1 },
+        );
         const { response, text: body } = result;
+        const retryAfterHeader = response.headers.get("retry-after");
         if (!response.ok) {
-          if (signal?.aborted) throw signal.reason ?? new DOMException("The operation was aborted", "AbortError");
+          const retryDelayMs =
+            isTransientSportsApiStatus(response.status) &&
+            attempt < SPORTS_API_MAX_RETRIES
+              ? retryDelay(url, response, attempt)
+              : 0;
+          if (tracing)
+            trace({
+              kind: "attempt",
+              id: traceId,
+              attempt: attempt + 1,
+              host: traceUrl!.host,
+              path: traceUrl!.path,
+              outcome: `http-${response.status}`,
+              status: response.status,
+              retryAfterHeader,
+              retryDelayMs,
+              bytes: Buffer.byteLength(body),
+            });
+          if (retryDelayMs > 0 && tracing)
+            traceQueues.get(traceUrl!.host)!.summary.retries += 1;
+          if (signal?.aborted)
+            throw (
+              signal.reason ??
+              new DOMException("The operation was aborted", "AbortError")
+            );
           if (
             isTransientSportsApiStatus(response.status) &&
             attempt < SPORTS_API_MAX_RETRIES
           ) {
             if (signal?.aborted) throw signal.reason;
-            const wait = retryDelay(url, response, attempt);
+            const wait = retryDelayMs;
             await abortableSportsDelay(wait, signal);
             continue;
           }
@@ -470,6 +704,19 @@ async function fetchText(url: string): Promise<string> {
             `Sports provider ${new URL(url).hostname} returned HTTP ${response.status} for ${new URL(url).pathname}.`,
           );
         }
+        if (tracing)
+          trace({
+            kind: "attempt",
+            id: traceId,
+            attempt: attempt + 1,
+            host: traceUrl!.host,
+            path: traceUrl!.path,
+            outcome: "ok",
+            status: response.status,
+            retryAfterHeader,
+            retryDelayMs: 0,
+            bytes: Buffer.byteLength(body),
+          });
         const { hostname, pathname } = new URL(url);
         if (/\/lookupevent\.php$/.test(pathname)) {
           cacheResponse(url, body, 10_000);
@@ -494,11 +741,42 @@ async function fetchText(url: string): Promise<string> {
         return body;
       } catch (error) {
         lastError = error;
+        const aborted = signal?.aborted;
+        const outcome = aborted
+          ? "abort"
+          : timedOut || (error instanceof Error && error.name === "AbortError")
+            ? "timeout"
+            : "error";
+        const retryDelayMs =
+          !aborted &&
+          attempt < SPORTS_API_MAX_RETRIES &&
+          !(error instanceof Error && / returned HTTP \d+/.test(error.message))
+            ? Math.min(1_000 * 2 ** attempt, 8_000)
+            : 0;
+        const isHttpFailure =
+          error instanceof Error && / returned HTTP \d+/.test(error.message);
+        if (tracing && !isHttpFailure)
+          trace({
+            kind: "attempt",
+            id: traceId,
+            attempt: attempt + 1,
+            host: traceUrl!.host,
+            path: traceUrl!.path,
+            outcome,
+            status: null,
+            retryAfterHeader: null,
+            retryDelayMs,
+            bytes: 0,
+          });
+        const summary = tracing
+          ? traceQueues.get(traceUrl!.host)?.summary
+          : undefined;
+        if (summary && timedOut) summary.timeouts += 1;
+        if (summary && retryDelayMs > 0) summary.retries += 1;
         if (signal?.aborted) throw signal.reason ?? error;
-        if (error instanceof Error && / returned HTTP \d+/.test(error.message))
-          break;
+        if (isHttpFailure) break;
         if (attempt >= SPORTS_API_MAX_RETRIES) break;
-        await abortableSportsDelay(Math.min(1_000 * 2 ** attempt, 8_000), signal);
+        await abortableSportsDelay(retryDelayMs, signal);
       } finally {
         if (timeout) clearTimeout(timeout);
         if (relayAbort) signal?.removeEventListener("abort", relayAbort);

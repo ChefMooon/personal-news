@@ -247,9 +247,9 @@ Cancellation for long-running refreshes is coordinated by `syncRegistry` (`src/m
 | Channel         | Purpose               | Args / Returns                                                                                              |
 | --------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `sync:cancel`   | Cancel running syncs  | `[{ keys: SyncKey[] }]` (at most 16 valid keys) returns `SyncCancelResult` (`ok`, `error`, `cancelledKeys`) |
-| `sync:getState` | Current running syncs | `SyncStateSnapshot` (`seq`, `runs`)                                                                         |
+| `sync:getState` | Current running syncs, including available attempted-unit progress | `SyncStateSnapshot` (`seq`, `runs`; each run may include `progress: { completed, total }`) |
 
-`SyncKey` is `weather`, `astronomy`, `youtube`, `saved_posts`, `sports:<sport>`, or `sports-badges:<sport>`. Changes are pushed on `sync:stateChanged`.
+`SyncKey` is `weather`, `astronomy`, `youtube`, `saved_posts`, `sports:<sport>`, or `sports-badges:<sport>`. Changes are pushed on `sync:stateChanged`. A run's optional `progress` appears after its total is known; `completed` counts attempted units, including units that did not commit. Stopping runs retain their latest progress.
 
 ### 4.12 `shell:` and `dialog:`
 

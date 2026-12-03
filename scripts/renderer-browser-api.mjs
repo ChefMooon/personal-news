@@ -165,6 +165,19 @@ export function installRendererBrowserApi(fixtures) {
     syncSeq += 1;
     window.__rendererBrowserEmit("sync:stateChanged", { seq: syncSeq, runs });
   };
+  window.__rendererBrowserSetSyncProgress = (key, completed, total) => {
+    if (
+      typeof key !== "string" ||
+      !Number.isFinite(completed) ||
+      !Number.isFinite(total)
+    )
+      return;
+    emitSyncState(
+      syncRuns.map((run) =>
+        run.key === key ? { ...run, progress: { completed, total } } : run,
+      ),
+    );
+  };
   const teamEvents = (teamId) => {
     const noGamesToday = getScenario().sportsNoGamesToday;
     const todayEventIds = new Set(
@@ -245,6 +258,9 @@ export function installRendererBrowserApi(fixtures) {
         status: "running",
         origin: "manual",
         startedAt,
+        ...(getScenario().syncProgress
+          ? { progress: getScenario().syncProgress }
+          : {}),
       }));
       emitSyncState([
         ...syncRuns.filter((run) => !syncKeys.includes(run.key)),

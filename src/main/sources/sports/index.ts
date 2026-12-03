@@ -53,6 +53,7 @@ import {
   getCachedEvent,
   getLeagueById,
   getLocalDateString,
+  isCacheFresh,
   getOpponentBadge,
   getSportSyncStatus,
   getTeamEvents as readTeamEvents,
@@ -975,7 +976,14 @@ async function doRefreshSport(
   }
   const fetchDate = getLocalDateString();
 
-  if (!force && getCacheMeta(db, sport, fetchDate)) {
+  if (
+    !force &&
+    isCacheFresh(
+      getCacheMeta(db, sport, fetchDate),
+      Date.now(),
+      getStartupRefreshStaleMinutes(),
+    )
+  ) {
     return;
   }
 
@@ -1076,8 +1084,11 @@ async function doRefreshSport(
     return;
   }
   if (context?.signal.aborted) return;
-  if (failedLeagues.length === 0)
+  if (enabledLeagues.length === 0 || successfulLeagues > 0) {
+    // Record the attempt after any useful league succeeds so startup retries
+    // do not repeatedly hammer a failing provider during the stale window.
     upsertCacheMeta(db, sport, fetchDate, Math.floor(Date.now() / 1000));
+  }
   scheduleLiveRefreshIfNeeded(sport);
 }
 

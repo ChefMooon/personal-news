@@ -46,6 +46,8 @@ export interface SyncRunState {
   status: "running" | "stopping";
   origin: "manual" | "scheduled";
   startedAt: number;
+  /** Completed counts attempted units, including units that did not commit. */
+  progress?: SyncProgress;
 }
 
 export interface SyncStateSnapshot {

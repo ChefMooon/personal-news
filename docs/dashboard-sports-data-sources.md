@@ -1,7 +1,7 @@
 # Dashboard Sports Widget Data Sources and Refresh Flow
 
 Status: Current implementation
-Last updated: 2026-04-22
+Last updated: 2026-12-03
 
 ## Purpose
 
@@ -78,12 +78,10 @@ Per enabled sport, the module attempts an initial refresh on app start.
 
 Behavior:
 
-- It skips if a cache meta entry already exists for today and force is false.
-- In practice, this is a same-day cache gate.
-
-Note on startup stale setting:
-
-- Sports settings include startupRefreshStaleMinutes, but refresh gating is currently by same-day cache key, not minute-level staleness.
+- A non-forced refresh skips only when today's cache meta timestamp is younger than the configured `startupRefreshStaleMinutes` window.
+- Cache timestamps are stored in seconds; the setting is measured in minutes. At the exact age boundary, the cache is stale and refresh runs.
+- A successful league records the attempt timestamp even when another league fails, preventing restart loops from repeatedly retrying the failing league during the window. If all enabled leagues fail, no timestamp is recorded, so the next startup can retry.
+- The cache key includes the local fetch date, so a new local date starts a fresh window. Forced refreshes bypass freshness.
 
 ## Scheduled poll refresh
 
@@ -229,7 +227,7 @@ Additional page-only reads:
 
 ## Freshness and Accuracy Notes
 
-1. Same-day cache gating only affects force false paths (not scheduled/manual force true refreshes).
+1. Startup freshness gating only affects force false paths (not scheduled/manual force true refreshes).
 2. Live-game minute loop is the fastest updater and only runs while live events exist.
 3. Provider ID mismatches can occur between SportsDB and fallback providers; team event queries include name fallback matching to keep tracked-team cards populated.
 4. Fallback provider calls are intentionally scoped to reduce refresh latency.

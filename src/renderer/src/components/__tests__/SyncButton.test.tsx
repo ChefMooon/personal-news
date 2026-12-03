@@ -2,15 +2,55 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "../ui/tooltip";
-import { SyncButton } from "../ui/sync-button";
+import { progressAnnouncement, SyncButton } from "../ui/sync-button";
 
 describe("SyncButton", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("announces actual counts when the quartile or total changes", () => {
+    expect(progressAnnouncement(null).text).toBe("Syncing");
+    expect(progressAnnouncement({ completed: 0, total: 0 }).text).toBe(
+      "Syncing",
+    );
+    let announcement = progressAnnouncement({ completed: 1, total: 16 });
+    expect(announcement.text).toBe("Syncing, 1 of 16");
+    announcement = progressAnnouncement(
+      { completed: 2, total: 16 },
+      announcement.state,
+    );
+    expect(announcement.text).toBe("Syncing, 1 of 16");
+    announcement = progressAnnouncement(
+      { completed: 4, total: 16 },
+      announcement.state,
+    );
+    expect(announcement.text).toBe("Syncing, 4 of 16");
+    announcement = progressAnnouncement(
+      { completed: 5, total: 16 },
+      announcement.state,
+    );
+    expect(announcement.text).toBe("Syncing, 4 of 16");
+    announcement = progressAnnouncement(
+      { completed: 8, total: 16 },
+      announcement.state,
+    );
+    expect(announcement.text).toBe("Syncing, 8 of 16");
+    announcement = progressAnnouncement(
+      { completed: 5, total: 10 },
+      announcement.state,
+    );
+    expect(announcement.text).toBe("Syncing, 5 of 10");
+    announcement = progressAnnouncement(
+      { completed: 8, total: 10 },
+      announcement.state,
+    );
+    expect(announcement.text).toBe("Syncing, 8 of 10");
+  });
+
   it("keeps the trigger ancestry stable, exposes the idle icon tooltip, and ignores stopping clicks", () => {
     const onClick = vi.fn();
     const trees = (["idle", "syncing", "stopping"] as const).map((status) =>
-      SyncButton({ status, onClick, variant: "icon", idleLabel: "Sync weather" }),
+      SyncButton({ status, onClick, variant: "icon", idleLabel: "Sync weather",
+      }),
     );
     const getParts = (tree: ReactElement) => {
       const children = tree.props.children as ReactElement[];
@@ -19,7 +59,8 @@ describe("SyncButton", () => {
       const button = trigger.props.children as ReactElement;
       const tooltipContent = (tooltip.props.children as ReactElement[])[1] as ReactElement;
       const status = children[1] as ReactElement;
-      return { rootType: tree.type, triggerType: trigger.type, buttonType: button.type, button, tooltipContent, status };
+      return { rootType: tree.type, triggerType: trigger.type, buttonType: button.type, button, tooltipContent, status,
+      };
     };
     const parts = trees.map((tree) => getParts(tree as ReactElement));
 
@@ -68,8 +109,9 @@ describe("SyncButton", () => {
     expect(results[1]).toContain("group-focus-visible/sync:opacity-100");
     expect(results[1]).toContain("motion-reduce:animate-none");
     expect(results[1].match(/<button\b/g)).toHaveLength(1);
-    expect(results[1]).toContain('<button');
-    expect(results[1].indexOf('</button>')).toBeLessThan(results[1].indexOf('role="status"'));
+    expect(results[1]).toContain("<button");
+    expect(results[1].indexOf("</button>")).toBeLessThan(results[1].indexOf('role="status"'),
+      );
     if (variant === "icon") {
       const buttonClass = results[0].match(/<button class="([^"]+)/)?.[1] ?? "";
       expect(buttonClass).toContain("shrink-0");
@@ -81,5 +123,53 @@ describe("SyncButton", () => {
     expect(results[1]).toContain("test-class");
     expect(results[1]).toContain("border-input");
     if (variant === "button") expect(results[1]).toContain("Sync now");
+  },
+  );
+
+  it("renders a clamped progress ring and matching tooltip detail when known", () => {
+    const markup = renderToStaticMarkup(
+      <TooltipProvider>
+        <SyncButton
+          status="syncing"
+          progress={{ completed: 9, total: 4 }}
+          onClick={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    expect(markup).toContain('viewBox="0 0 24 24"');
+    expect(markup).toContain('r="10"');
+    expect(markup).toContain('stroke-width="2"');
+    expect(markup).toContain('stroke-dashoffset="0"');
+    expect(markup).toContain("duration-300 motion-reduce:transition-none");
+    expect(markup).toContain(
+      "group-hover/sync:opacity-0 group-focus-visible/sync:opacity-0",
+    );
+    expect(markup).toContain('aria-label="Stop sync"');
+    expect(markup).toContain("Syncing, 9 of 4");
+    const tree = SyncButton({
+      status: "syncing",
+      progress: { completed: 9, total: 4 },
+      onClick: vi.fn(),
+    }) as ReactElement;
+    const tooltip = (tree.props.children as ReactElement[])[0];
+    const tooltipContent = (
+      tooltip.props.children as ReactElement[]
+    )[1] as ReactElement;
+    expect(
+      (tooltipContent.props.children as ReactElement[])[1].props.children,
+    ).toBe("Syncing 9 of 4");
+    expect(markup).not.toContain("lucide-loader-circle");
+  });
+
+  it("keeps the unknown progress spinner markup unchanged", () => {
+    const markup = renderToStaticMarkup(
+      <TooltipProvider>
+        <SyncButton status="syncing" onClick={vi.fn()} />
+      </TooltipProvider>,
+    );
+    expect(markup).toContain("lucide-loader-circle");
+    expect(markup).toContain('aria-label="Stop sync"');
+    expect(markup).toContain("Syncing</span>");
+    expect(markup).not.toContain('<circle cx="12" cy="12" r="10"');
   });
 });
