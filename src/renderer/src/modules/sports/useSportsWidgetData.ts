@@ -16,7 +16,11 @@ import { resolveTrackedTeamSide } from "./side-resolution";
 import { getEligibleTodayGames } from "./sports-game-selection";
 import type { SupportedSport } from "../../../../shared/sports";
 import { useSyncButton } from "../../hooks/useSyncState";
-import { formatStoppedNote, sportsKey, type SyncProgress } from "../../../../shared/sync";
+import {
+  formatStoppedNote,
+  sportsKey,
+  type SyncProgress,
+} from "../../../../shared/sync";
 
 function dedupeEvents(events: SportEvent[]): SportEvent[] {
   const seen = new Set<string>();
@@ -242,13 +246,19 @@ export function useSportsWidgetData(selectedSports: string[]) {
         selectedSports.map((sport) =>
           window.api.invoke(IPC.SPORTS_REFRESH, { sport }),
         ),
-      )) as (IpcMutationResult & { cancelled?: boolean; progress?: SyncProgress })[];
+      )) as (IpcMutationResult & {
+        cancelled?: boolean;
+        progress?: SyncProgress;
+      })[];
       const cancelledResults = results.filter((result) => result.cancelled);
       if (cancelledResults.length > 0) {
-        const progress = cancelledResults.reduce<SyncProgress>((total, result) => ({
-          completed: total.completed + (result.progress?.completed ?? 0),
-          total: total.total + (result.progress?.total ?? 0),
-        }), { completed: 0, total: 0 });
+        const progress = cancelledResults.reduce<SyncProgress>(
+          (total, result) => ({
+            completed: total.completed + (result.progress?.completed ?? 0),
+            total: total.total + (result.progress?.total ?? 0),
+          }),
+          { completed: 0, total: 0 },
+        );
         toast.info(formatStoppedNote(progress));
         setRefreshError(null);
         await loadData({ preserveContent: true });
@@ -267,7 +277,8 @@ export function useSportsWidgetData(selectedSports: string[]) {
       toast.success("Sports data refresh complete.");
       return { ok: true, error: null };
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to refresh Sports data.";
+      const message =
+        err instanceof Error ? err.message : "Failed to refresh Sports data.";
       setRefreshError(message);
       toast.error(message);
       return { ok: false, error: message };

@@ -281,7 +281,9 @@ function YouTubeWidget(): React.ReactElement {
           {refreshing ? (
             <span className="text-muted-foreground">Refreshing channels…</span>
           ) : (
-            <span className="text-destructive">Could not refresh channels: {error}</span>
+            <span className="text-destructive">
+              Could not refresh channels: {error}
+            </span>
           )}
           {error && (
             <button type="button" className="underline" onClick={retry}>
@@ -295,30 +297,26 @@ function YouTubeWidget(): React.ReactElement {
       ) : error && channels.length === 0 ? (
         <div className="space-y-2 text-sm text-destructive" role="alert">
           <p>Could not load YouTube channels: {error}</p>
-          <button
-            type="button"
-            className="text-xs underline"
-            onClick={retry}
-          >
+          <button type="button" className="text-xs underline" onClick={retry}>
             Retry
           </button>
         </div>
       ) : displayedChannels.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {enabledCount === 0
-            ? (
-                <>
-                  Finish YouTube setup: add your API key and channels in{" "}
-                  <Link
-                    className="text-primary underline-offset-4 hover:underline"
-                    to="/settings?tab=youtube"
-                  >
-                    Settings → YouTube
-                  </Link>
-                  .
-                </>
-              )
-            : "No channels selected. Open settings to choose channels."}
+          {enabledCount === 0 ? (
+            <>
+              Finish YouTube setup: add your API key and channels in{" "}
+              <Link
+                className="text-primary underline-offset-4 hover:underline"
+                to="/settings?tab=youtube"
+              >
+                Settings → YouTube
+              </Link>
+              .
+            </>
+          ) : (
+            "No channels selected. Open settings to choose channels."
+          )}
         </p>
       ) : (
         <div>

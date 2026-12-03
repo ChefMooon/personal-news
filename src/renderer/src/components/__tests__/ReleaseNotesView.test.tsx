@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseReleaseNotes } from "../../../../shared/release-notes-markdown.mjs";
-import type { Inline, ReleaseNotes } from "../../../../shared/release-notes-markdown.mjs";
+import type {
+  Inline,
+  ReleaseNotes,
+} from "../../../../shared/release-notes-markdown.mjs";
 import { expandCaseInput } from "../../../../shared/release-notes-markdown.corpus.mjs";
 import { IPC } from "../../../../shared/ipc-types";
 import { ReleaseNotesView } from "../ReleaseNotesView";
@@ -53,12 +56,14 @@ function linkCount(notes: ReleaseNotes): number {
     (sectionTotal, section) =>
       sectionTotal +
       section.blocks.reduce((blockTotal, block) => {
-        if (block.type === "paragraph") return blockTotal + linksIn(block.inline);
+        if (block.type === "paragraph")
+          return blockTotal + linksIn(block.inline);
         return (
           blockTotal +
           block.items.reduce(
             (itemTotal, item) =>
-              itemTotal + linksIn(item.inline) +
+              itemTotal +
+              linksIn(item.inline) +
               item.children.reduce(
                 (childTotal, child) => childTotal + linksIn(child.inline),
                 0,
@@ -88,28 +93,44 @@ describe("ReleaseNotesView corpus rendering", () => {
           <ReleaseNotesView notes={result.notes} />,
         );
         expect(tagsIn(markup).every((tag) => allowedTags.has(tag))).toBe(true);
-        expect([...markup.matchAll(/\bhref="([^"]*)"/g)].every((match) =>
-          match[1].startsWith("https://"),
-        )).toBe(true);
+        expect(
+          [...markup.matchAll(/\bhref="([^"]*)"/g)].every((match) =>
+            match[1].startsWith("https://"),
+          ),
+        ).toBe(true);
         expect([...markup.matchAll(/<a\b/g)]).toHaveLength(
           linkCount(result.notes),
         );
         const countCode = (inline: Inline[]): number =>
           inline.reduce((sum, item) => {
             if (item.type === "code") return sum + 1;
-            if (item.type === "bold" || item.type === "italic" || item.type === "link") {
+            if (
+              item.type === "bold" ||
+              item.type === "italic" ||
+              item.type === "link"
+            ) {
               return sum + countCode(item.children);
             }
             return sum;
           }, 0);
         const expectedCode = result.notes.sections.reduce(
           (sum, section) =>
-            sum + section.blocks.reduce((blockSum, block) => {
-              if (block.type === "paragraph") return blockSum + countCode(block.inline);
-              return blockSum + block.items.reduce(
-                (itemSum, item) => itemSum + countCode(item.inline) +
-                  item.children.reduce((childSum, child) => childSum + countCode(child.inline), 0),
-                0,
+            sum +
+            section.blocks.reduce((blockSum, block) => {
+              if (block.type === "paragraph")
+                return blockSum + countCode(block.inline);
+              return (
+                blockSum +
+                block.items.reduce(
+                  (itemSum, item) =>
+                    itemSum +
+                    countCode(item.inline) +
+                    item.children.reduce(
+                      (childSum, child) => childSum + countCode(child.inline),
+                      0,
+                    ),
+                  0,
+                )
               );
             }, 0),
           0,
@@ -121,9 +142,7 @@ describe("ReleaseNotesView corpus rendering", () => {
         const input = expandCaseInput(testCase);
         expect(parseReleaseNotes(input).valid).toBe(false);
         const markup = renderToStaticMarkup(
-          <ReleaseNotesView
-            notes={{ sections: [], fallbackText: input }}
-          />,
+          <ReleaseNotesView notes={{ sections: [], fallbackText: input }} />,
         );
         expect(tagsIn(markup).every((tag) => ["div", "p"].includes(tag))).toBe(
           true,
@@ -166,7 +185,13 @@ describe("ReleaseNotesView safety and interaction", () => {
               type: "list",
               items: unsafe.map((href) => ({
                 inline: [
-                  { type: "link", href, children: [{ type: "text", value: "<img src=x onerror=1>" }] },
+                  {
+                    type: "link",
+                    href,
+                    children: [
+                      { type: "text", value: "<img src=x onerror=1>" },
+                    ],
+                  },
                 ] as unknown as Inline[],
                 children: [],
               })),
@@ -204,7 +229,7 @@ describe("ReleaseNotesView safety and interaction", () => {
     for (const value of [
       "https://user@example.com",
       "https://example.com/a b",
-      "https://example.com/\"x",
+      'https://example.com/"x',
       `https://example.com/${"x".repeat(2048)}`,
       "http://example.com",
     ]) {
@@ -227,7 +252,11 @@ describe("ReleaseNotesView safety and interaction", () => {
             {
               type: "paragraph",
               inline: [
-                { type: "link", href: "https://example.com", children: [{ type: "text", value: "Example" }] },
+                {
+                  type: "link",
+                  href: "https://example.com",
+                  children: [{ type: "text", value: "Example" }],
+                },
               ],
             },
           ],

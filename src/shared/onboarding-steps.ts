@@ -27,7 +27,12 @@ export function planOnboardingSteps(
     steps.push({ id: "location", featureIds: locationFeatureIds });
   }
 
-  for (const id of ["sports", "reddit_digest", "youtube", "saved_posts"] as const) {
+  for (const id of [
+    "sports",
+    "reddit_digest",
+    "youtube",
+    "saved_posts",
+  ] as const) {
     if (selectedIds.has(id)) steps.push({ id, featureIds: [id] });
   }
 

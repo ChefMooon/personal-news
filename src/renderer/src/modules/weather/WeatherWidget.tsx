@@ -181,7 +181,9 @@ function WeatherWidget(): React.ReactElement {
           <div className="flex shrink-0 items-center gap-2">
             {!isEditing && (
               <>
-                {currentRefreshError || snapshotRefreshing || refreshStatus !== "idle" ? (
+                {currentRefreshError ||
+                snapshotRefreshing ||
+                refreshStatus !== "idle" ? (
                   <WeatherRefreshStatus
                     refreshing={snapshotRefreshing || refreshStatus !== "idle"}
                     error={currentRefreshError}

@@ -16,7 +16,10 @@ const SPORT_ICONS = {
   Baseball: BaseballIcon,
   Basketball: BasketballIcon,
   "Ice Hockey": HockeyIcon,
-} satisfies Record<SupportedSport, React.ComponentType<React.SVGProps<SVGSVGElement>>>;
+} satisfies Record<
+  SupportedSport,
+  React.ComponentType<React.SVGProps<SVGSVGElement>>
+>;
 
 export function SportIcon({
   sport,

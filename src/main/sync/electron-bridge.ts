@@ -7,7 +7,8 @@ let initialized = false;
 
 function broadcast(snapshot: SyncStateSnapshot): void {
   for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) window.webContents.send(IPC.SYNC_STATE_CHANGED, snapshot);
+    if (!window.isDestroyed())
+      window.webContents.send(IPC.SYNC_STATE_CHANGED, snapshot);
   }
 }
 

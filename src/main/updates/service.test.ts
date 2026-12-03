@@ -8,14 +8,29 @@ const updater = vi.hoisted(() => ({
   quitAndInstall: vi.fn(),
 }));
 
-vi.mock("electron", () => ({ app: { getVersion: () => "1.2.3", isPackaged: true } }));
-vi.mock("electron-updater", () => ({ autoUpdater: {
-  on: (name: string, listener: (value: any) => void) => updater.listeners.set(name, listener),
-  get autoDownload() { return updater.autoDownload; }, set autoDownload(value: boolean) { updater.autoDownload = value; },
-  get autoInstallOnAppQuit() { return updater.autoInstallOnAppQuit; }, set autoInstallOnAppQuit(value: boolean) { updater.autoInstallOnAppQuit = value; },
-  checkForUpdates: updater.checkForUpdates,
-  quitAndInstall: updater.quitAndInstall,
-} }));
+vi.mock("electron", () => ({
+  app: { getVersion: () => "1.2.3", isPackaged: true },
+}));
+vi.mock("electron-updater", () => ({
+  autoUpdater: {
+    on: (name: string, listener: (value: any) => void) =>
+      updater.listeners.set(name, listener),
+    get autoDownload() {
+      return updater.autoDownload;
+    },
+    set autoDownload(value: boolean) {
+      updater.autoDownload = value;
+    },
+    get autoInstallOnAppQuit() {
+      return updater.autoInstallOnAppQuit;
+    },
+    set autoInstallOnAppQuit(value: boolean) {
+      updater.autoInstallOnAppQuit = value;
+    },
+    checkForUpdates: updater.checkForUpdates,
+    quitAndInstall: updater.quitAndInstall,
+  },
+}));
 vi.mock("../settings/store", () => ({ getSetting: () => "1" }));
 vi.mock("./bundled-changelog", () => ({
   BUNDLED_CHANGELOG: `# Changelog
@@ -34,7 +49,9 @@ vi.mock("./bundled-changelog", () => ({
 `,
 }));
 const harness = vi.hoisted(() => ({ active: false }));
-vi.mock("../harness-mode", () => ({ isElectronHarnessRun: () => harness.active }));
+vi.mock("../harness-mode", () => ({
+  isElectronHarnessRun: () => harness.active,
+}));
 
 describe("update service readiness", () => {
   beforeEach(() => {
@@ -47,14 +64,29 @@ describe("update service readiness", () => {
 
   describe("harness update simulation", () => {
     const html = "<h3>Fixed</h3><ul><li>x</li></ul>";
-    const expected = { sections: [{ heading: "Fixed", blocks: [{ type: "list", items: [{ inline: [{ type: "text", value: "x" }], children: [] }] }] }] };
+    const expected = {
+      sections: [
+        {
+          heading: "Fixed",
+          blocks: [
+            {
+              type: "list",
+              items: [{ inline: [{ type: "text", value: "x" }], children: [] }],
+            },
+          ],
+        },
+      ],
+    };
 
     it("refuses and emits nothing outside harness mode", async () => {
       const service = await import("./service");
       const listener = vi.fn();
       service.setUpdateStatusListener(listener);
       listener.mockClear();
-      const result = service.simulateDownloadedUpdateForHarness({ version: "9.9.9", releaseNotesHtml: html });
+      const result = service.simulateDownloadedUpdateForHarness({
+        version: "9.9.9",
+        releaseNotesHtml: html,
+      });
       expect(result.ok).toBe(false);
       expect(listener).not.toHaveBeenCalled();
       expect(service.getCurrentUpdateStatus().downloadedReady).toBe(false);
@@ -67,7 +99,12 @@ describe("update service readiness", () => {
       const listener = vi.fn();
       service.setUpdateStatusListener(listener);
       listener.mockClear();
-      expect(service.simulateDownloadedUpdateForHarness({ version: "9.9.9", releaseNotesHtml: html })).toEqual({ ok: true, error: null });
+      expect(
+        service.simulateDownloadedUpdateForHarness({
+          version: "9.9.9",
+          releaseNotesHtml: html,
+        }),
+      ).toEqual({ ok: true, error: null });
       const status = service.getCurrentUpdateStatus();
       expect(listener).toHaveBeenCalledTimes(1);
       expect(status.state).toBe("downloaded");
@@ -77,7 +114,10 @@ describe("update service readiness", () => {
       expect(status.releaseNotes).toEqual(expected);
       expect(status.downloadedReleaseNotes).toEqual(expected);
 
-      expect(service.installDownloadedUpdate()).toEqual({ ok: false, error: "Simulated update cannot be installed." });
+      expect(service.installDownloadedUpdate()).toEqual({
+        ok: false,
+        error: "Simulated update cannot be installed.",
+      });
       expect(updater.quitAndInstall).not.toHaveBeenCalled();
     });
 
@@ -85,7 +125,10 @@ describe("update service readiness", () => {
       harness.active = true;
       const service = await import("./service");
       await service.initializeAutoUpdates();
-      service.simulateDownloadedUpdateForHarness({ version: "9.9.9", releaseNotesHtml: html });
+      service.simulateDownloadedUpdateForHarness({
+        version: "9.9.9",
+        releaseNotesHtml: html,
+      });
       updater.listeners.get("update-downloaded")?.({ version: "2.0.0" });
       expect(service.installDownloadedUpdate().ok).toBe(true);
       expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
@@ -97,11 +140,32 @@ describe("update service readiness", () => {
       const listener = vi.fn();
       service.setUpdateStatusListener(listener);
       listener.mockClear();
-      for (const version of ["1.2", "v1.2.3", "1.2.3-beta", "", 123 as unknown as string]) {
-        expect(service.simulateDownloadedUpdateForHarness({ version, releaseNotesHtml: html }).ok).toBe(false);
+      for (const version of [
+        "1.2",
+        "v1.2.3",
+        "1.2.3-beta",
+        "",
+        123 as unknown as string,
+      ]) {
+        expect(
+          service.simulateDownloadedUpdateForHarness({
+            version,
+            releaseNotesHtml: html,
+          }).ok,
+        ).toBe(false);
       }
-      expect(service.simulateDownloadedUpdateForHarness({ version: "1.2.3", releaseNotesHtml: "x".repeat(100_001) }).ok).toBe(false);
-      expect(service.simulateDownloadedUpdateForHarness({ version: "1.2.3", releaseNotesHtml: 5 as unknown as string }).ok).toBe(false);
+      expect(
+        service.simulateDownloadedUpdateForHarness({
+          version: "1.2.3",
+          releaseNotesHtml: "x".repeat(100_001),
+        }).ok,
+      ).toBe(false);
+      expect(
+        service.simulateDownloadedUpdateForHarness({
+          version: "1.2.3",
+          releaseNotesHtml: 5 as unknown as string,
+        }).ok,
+      ).toBe(false);
       expect(listener).not.toHaveBeenCalled();
     });
   });
@@ -119,7 +183,9 @@ describe("update service readiness", () => {
     expect(service.getCurrentUpdateStatus().lastCheckAt).toBeUndefined();
 
     updater.listeners.get("error")?.(new Error("different network failure"));
-    expect(service.getCurrentUpdateStatus().message).toBe("different network failure");
+    expect(service.getCurrentUpdateStatus().message).toBe(
+      "different network failure",
+    );
 
     expect(service.installDownloadedUpdate().ok).toBe(true);
     expect(service.getCurrentUpdateStatus().installRequested).toBe(true);
@@ -140,7 +206,21 @@ describe("update service readiness", () => {
       releaseNotes: "<h3>Fixed</h3><ul><li>x &amp; y</li></ul>",
     });
     const status = service.getCurrentUpdateStatus();
-    const expected = { sections: [{ heading: "Fixed", blocks: [{ type: "list", items: [{ inline: [{ type: "text", value: "x & y" }], children: [] }] }] }] };
+    const expected = {
+      sections: [
+        {
+          heading: "Fixed",
+          blocks: [
+            {
+              type: "list",
+              items: [
+                { inline: [{ type: "text", value: "x & y" }], children: [] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
     expect(status.downloadedReleaseNotes).toEqual(expected);
     expect(status.releaseNotes).toEqual(expected);
     expect(typeof status.downloadedReleaseNotes).toBe("object");
@@ -150,27 +230,81 @@ describe("update service readiness", () => {
   it("prefers a valid bundled entry for the incoming update version", async () => {
     const service = await import("./service");
     await service.initializeAutoUpdates();
-    updater.listeners.get("update-downloaded")?.({ version: "2.5.0", releaseNotes: "<h3>Other</h3><ul><li>HTML feature</li></ul>" });
+    updater.listeners.get("update-downloaded")?.({
+      version: "2.5.0",
+      releaseNotes: "<h3>Other</h3><ul><li>HTML feature</li></ul>",
+    });
     expect(service.getCurrentUpdateStatus().downloadedReleaseNotes).toEqual({
-      sections: [{ heading: "Added", blocks: [{ type: "list", items: [{ inline: [{ type: "text", value: "Bundled feature" }], children: [] }] }] }],
+      sections: [
+        {
+          heading: "Added",
+          blocks: [
+            {
+              type: "list",
+              items: [
+                {
+                  inline: [{ type: "text", value: "Bundled feature" }],
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
     });
   });
 
   it("uses HTML notes when no valid bundled entry exists", async () => {
     const service = await import("./service");
     await service.initializeAutoUpdates();
-    updater.listeners.get("update-downloaded")?.({ version: "2.0.0", releaseNotes: "<h3>Fixed</h3><ul><li>HTML feature</li></ul>" });
+    updater.listeners.get("update-downloaded")?.({
+      version: "2.0.0",
+      releaseNotes: "<h3>Fixed</h3><ul><li>HTML feature</li></ul>",
+    });
     expect(service.getCurrentUpdateStatus().downloadedReleaseNotes).toEqual({
-      sections: [{ heading: "Fixed", blocks: [{ type: "list", items: [{ inline: [{ type: "text", value: "HTML feature" }], children: [] }] }] }],
+      sections: [
+        {
+          heading: "Fixed",
+          blocks: [
+            {
+              type: "list",
+              items: [
+                {
+                  inline: [{ type: "text", value: "HTML feature" }],
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
     });
   });
 
   it("falls through to HTML when the bundled entry is invalid", async () => {
     const service = await import("./service");
     await service.initializeAutoUpdates();
-    updater.listeners.get("update-downloaded")?.({ version: "2.6.0", releaseNotes: "<h3>Fixed</h3><ul><li>HTML fallback</li></ul>" });
+    updater.listeners.get("update-downloaded")?.({
+      version: "2.6.0",
+      releaseNotes: "<h3>Fixed</h3><ul><li>HTML fallback</li></ul>",
+    });
     expect(service.getCurrentUpdateStatus().downloadedReleaseNotes).toEqual({
-      sections: [{ heading: "Fixed", blocks: [{ type: "list", items: [{ inline: [{ type: "text", value: "HTML fallback" }], children: [] }] }] }],
+      sections: [
+        {
+          heading: "Fixed",
+          blocks: [
+            {
+              type: "list",
+              items: [
+                {
+                  inline: [{ type: "text", value: "HTML fallback" }],
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
     });
   });
 
@@ -178,11 +312,15 @@ describe("update service readiness", () => {
     const service = await import("./service");
     await service.initializeAutoUpdates();
     updater.listeners.get("update-downloaded")?.({ version: "2.0.0" });
-    updater.quitAndInstall.mockImplementation(() => { throw new Error("spawn unavailable"); });
+    updater.quitAndInstall.mockImplementation(() => {
+      throw new Error("spawn unavailable");
+    });
     const result = service.installDownloadedUpdate();
     expect(result.ok).toBe(false);
     expect(service.getCurrentUpdateStatus().downloadedReady).toBe(true);
-    expect(service.getCurrentUpdateStatus().friendlyMessage).toContain("remains ready");
+    expect(service.getCurrentUpdateStatus().friendlyMessage).toContain(
+      "remains ready",
+    );
   });
 
   it("detects an error event emitted synchronously by quitAndInstall and permits retry", async () => {
@@ -190,16 +328,22 @@ describe("update service readiness", () => {
     await service.initializeAutoUpdates();
     updater.listeners.get("update-downloaded")?.({ version: "2.0.0" });
     updater.quitAndInstall.mockImplementation(() => {
-      updater.listeners.get("error")?.(new Error("No update filepath provided"));
+      updater.listeners.get("error")?.(
+        new Error("No update filepath provided"),
+      );
     });
 
     const result = service.installDownloadedUpdate();
     expect(result.ok).toBe(false);
     expect(service.getCurrentUpdateStatus().state).toBe("error");
-    expect(service.getCurrentUpdateStatus().failedDuring).toBe("install-requested");
+    expect(service.getCurrentUpdateStatus().failedDuring).toBe(
+      "install-requested",
+    );
     expect(service.getCurrentUpdateStatus().downloadedReady).toBe(true);
     expect(service.getCurrentUpdateStatus().installRequested).toBe(false);
-    expect(service.getCurrentUpdateStatus().friendlyMessage).toContain("you can try again");
+    expect(service.getCurrentUpdateStatus().friendlyMessage).toContain(
+      "you can try again",
+    );
   });
 
   it("does not rewrite check timestamps for download errors and keeps acceptance through async install errors", async () => {
@@ -219,7 +363,9 @@ describe("update service readiness", () => {
     expect(installError.installRequested).toBe(true);
     expect(installError.downloadedReady).toBe(true);
     expect(installError.failedDuring).toBe("install-requested");
-    expect(installError.friendlyMessage).toContain("will not send another install request");
+    expect(installError.friendlyMessage).toContain(
+      "will not send another install request",
+    );
     expect(service.installDownloadedUpdate().ok).toBe(true);
     expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
   });

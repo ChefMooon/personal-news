@@ -39,19 +39,38 @@ function createNtfyDatabase(): Database.Database {
 }
 
 function mockNtfyResponse(messages: Array<{ id: string; url: string }>): void {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
-    ok: true,
-    text: async () => messages.map(({ id, url }) => JSON.stringify({
-      id, event: "message", message: JSON.stringify({ url }),
-    })).join("\n"),
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () =>
+        messages
+          .map(({ id, url }) =>
+            JSON.stringify({
+              id,
+              event: "message",
+              message: JSON.stringify({ url }),
+            }),
+          )
+          .join("\n"),
+    }),
+  );
 }
 
 function post(url: string) {
   return {
-    postId: url.split("/").pop()!, title: "Link", url, permalink: url,
-    subreddit: null, author: null, score: null, body: null, source: "generic",
-    savedAt: 1_700_000_000, note: null, tags: null,
+    postId: url.split("/").pop()!,
+    title: "Link",
+    url,
+    permalink: url,
+    subreddit: null,
+    author: null,
+    score: null,
+    body: null,
+    source: "generic",
+    savedAt: 1_700_000_000,
+    note: null,
+    tags: null,
   };
 }
 
@@ -69,10 +88,18 @@ describe("ntfy cancellation", () => {
     vi.useFakeTimers();
     const database = createNtfyDatabase();
     settings.set("ntfy_topic", "saved-links");
-    const urls = ["https://example.com/one", "https://example.com/two", "https://example.com/three"];
-    mockNtfyResponse(urls.map((url, index) => ({ id: `message-${index + 1}`, url })));
+    const urls = [
+      "https://example.com/one",
+      "https://example.com/two",
+      "https://example.com/three",
+    ];
+    mockNtfyResponse(
+      urls.map((url, index) => ({ id: `message-${index + 1}`, url })),
+    );
     fetchMetadataForUrl.mockImplementation(async (url: string) => post(url));
-    database.prepare("INSERT INTO settings (key, value) VALUES (?, ?)").run("ntfy_last_sync_summary", "previous-summary");
+    database
+      .prepare("INSERT INTO settings (key, value) VALUES (?, ?)")
+      .run("ntfy_last_sync_summary", "previous-summary");
     const controller = new AbortController();
     let total = 0;
     let completed = 0;
@@ -80,28 +107,61 @@ describe("ntfy cancellation", () => {
       key: "saved_posts",
       origin: "manual",
       signal: controller.signal,
-      setTotal: (value: number) => { total = value; },
-      unitDone: (committed = true) => { if (committed) completed++; controller.abort(); },
+      setTotal: (value: number) => {
+        total = value;
+      },
+      unitDone: (committed = true) => {
+        if (committed) completed++;
+        controller.abort();
+      },
       progress: { total: 0, completed: 0 },
     } as SyncContext;
 
     await expect(pollNtfy(database, "manual", context)).resolves.toEqual({
-      postsIngested: 1, messagesReceived: 3, linkOnlyCount: 0,
+      postsIngested: 1,
+      messagesReceived: 3,
+      linkOnlyCount: 0,
     });
     expect(total).toBe(3);
     expect(completed).toBe(1);
-    expect(database.prepare("SELECT post_id FROM saved_posts").all()).toEqual([{ post_id: "one" }]);
-    expect(database.prepare("SELECT normalized_url FROM ingested_links ORDER BY normalized_url").all()).toEqual([{ normalized_url: urls[0] }]);
-    expect(database.prepare("SELECT value FROM settings WHERE key='ntfy_last_message_id'").get()).toEqual({ value: "message-1" });
-    expect(database.prepare("SELECT value FROM settings WHERE key='ntfy_last_sync_summary'").get()).toEqual({ value: "previous-summary" });
+    expect(database.prepare("SELECT post_id FROM saved_posts").all()).toEqual([
+      { post_id: "one" },
+    ]);
+    expect(
+      database
+        .prepare(
+          "SELECT normalized_url FROM ingested_links ORDER BY normalized_url",
+        )
+        .all(),
+    ).toEqual([{ normalized_url: urls[0] }]);
+    expect(
+      database
+        .prepare("SELECT value FROM settings WHERE key='ntfy_last_message_id'")
+        .get(),
+    ).toEqual({ value: "message-1" });
+    expect(
+      database
+        .prepare(
+          "SELECT value FROM settings WHERE key='ntfy_last_sync_summary'",
+        )
+        .get(),
+    ).toEqual({ value: "previous-summary" });
 
-    const retryContext = { ...context, signal: new AbortController().signal, setTotal: () => {}, unitDone: () => {}, progress: { total: 0, completed: 0 } } as SyncContext;
+    const retryContext = {
+      ...context,
+      signal: new AbortController().signal,
+      setTotal: () => {},
+      unitDone: () => {},
+      progress: { total: 0, completed: 0 },
+    } as SyncContext;
     const retryPoll = pollNtfy(database, "manual", retryContext);
     await vi.runAllTimersAsync();
     await expect(retryPoll).resolves.toMatchObject({ postsIngested: 2 });
-    expect(database.prepare("SELECT post_id FROM saved_posts ORDER BY post_id").all()).toEqual([
-      { post_id: "one" }, { post_id: "three" }, { post_id: "two" },
-    ]);
+    expect(
+      database
+        .prepare("SELECT post_id FROM saved_posts ORDER BY post_id")
+        .all(),
+    ).toEqual([{ post_id: "one" }, { post_id: "three" }, { post_id: "two" }]);
     expect(fetchMetadataForUrl).toHaveBeenCalledTimes(3);
   });
 
@@ -123,8 +183,14 @@ describe("ntfy cancellation", () => {
     vi.useFakeTimers();
     const database = createNtfyDatabase();
     settings.set("ntfy_topic", "saved-links");
-    const urls = ["https://example.com/one", "https://example.com/two", "https://example.com/three"];
-    mockNtfyResponse(urls.map((url, index) => ({ id: `message-${index + 1}`, url })));
+    const urls = [
+      "https://example.com/one",
+      "https://example.com/two",
+      "https://example.com/three",
+    ];
+    mockNtfyResponse(
+      urls.map((url, index) => ({ id: `message-${index + 1}`, url })),
+    );
     fetchMetadataForUrl.mockImplementation(async (url: string) => {
       if (url === urls[0]) throw new Error("temporary failure");
       return post(url);
@@ -132,7 +198,9 @@ describe("ntfy cancellation", () => {
     const controller = new AbortController();
     let successfulUnits = 0;
     const context = {
-      key: "saved_posts", origin: "manual", signal: controller.signal,
+      key: "saved_posts",
+      origin: "manual",
+      signal: controller.signal,
       setTotal: () => {},
       unitDone: (committed = true) => {
         if (committed && ++successfulUnits === 1) controller.abort();
@@ -143,10 +211,14 @@ describe("ntfy cancellation", () => {
     const poll = pollNtfy(database, "manual", context);
     await vi.runAllTimersAsync();
     await expect(poll).resolves.toMatchObject({ postsIngested: 1 });
-    expect(database.prepare("SELECT value FROM settings WHERE key='ntfy_last_message_id'").get()).toBeUndefined();
-    expect(database.prepare("SELECT normalized_url FROM ingested_links").all()).toEqual([
-      { normalized_url: urls[1] },
-    ]);
+    expect(
+      database
+        .prepare("SELECT value FROM settings WHERE key='ntfy_last_message_id'")
+        .get(),
+    ).toBeUndefined();
+    expect(
+      database.prepare("SELECT normalized_url FROM ingested_links").all(),
+    ).toEqual([{ normalized_url: urls[1] }]);
   });
 
   it("releases a URL when cancellation is observed inside the persistence transaction", async () => {
@@ -157,7 +229,9 @@ describe("ntfy cancellation", () => {
     fetchMetadataForUrl.mockResolvedValue(post(url));
     const controller = new AbortController();
     const originalTransaction = database.transaction.bind(database);
-    vi.spyOn(database, "transaction").mockImplementation(((callback: () => unknown) => {
+    vi.spyOn(database, "transaction").mockImplementation(((
+      callback: () => unknown,
+    ) => {
       const transaction = originalTransaction(callback as never);
       return (() => {
         controller.abort();
@@ -165,13 +239,23 @@ describe("ntfy cancellation", () => {
       }) as never;
     }) as never);
     const context = {
-      key: "saved_posts", origin: "manual", signal: controller.signal,
-      setTotal: () => {}, unitDone: () => {}, progress: { total: 0, completed: 0 },
+      key: "saved_posts",
+      origin: "manual",
+      signal: controller.signal,
+      setTotal: () => {},
+      unitDone: () => {},
+      progress: { total: 0, completed: 0 },
     } as SyncContext;
 
-    await expect(pollNtfy(database, "manual", context)).resolves.toMatchObject({ postsIngested: 0 });
-    expect(database.prepare("SELECT normalized_url FROM ingested_links").all()).toEqual([]);
-    expect(database.prepare("SELECT post_id FROM saved_posts").all()).toEqual([]);
+    await expect(pollNtfy(database, "manual", context)).resolves.toMatchObject({
+      postsIngested: 0,
+    });
+    expect(
+      database.prepare("SELECT normalized_url FROM ingested_links").all(),
+    ).toEqual([]);
+    expect(database.prepare("SELECT post_id FROM saved_posts").all()).toEqual(
+      [],
+    );
   });
 
   it("completes a normal run and saves every pending link", async () => {
@@ -179,15 +263,26 @@ describe("ntfy cancellation", () => {
     const database = createNtfyDatabase();
     settings.set("ntfy_topic", "saved-links");
     const urls = ["https://example.com/one", "https://example.com/two"];
-    mockNtfyResponse(urls.map((url, index) => ({ id: `message-${index + 1}`, url })));
+    mockNtfyResponse(
+      urls.map((url, index) => ({ id: `message-${index + 1}`, url })),
+    );
     fetchMetadataForUrl.mockImplementation(async (url: string) => post(url));
     const controller = new AbortController();
-    const context = { key: "saved_posts", origin: "manual", signal: controller.signal, setTotal: () => {}, unitDone: () => {}, progress: { total: 0, completed: 0 } } as SyncContext;
+    const context = {
+      key: "saved_posts",
+      origin: "manual",
+      signal: controller.signal,
+      setTotal: () => {},
+      unitDone: () => {},
+      progress: { total: 0, completed: 0 },
+    } as SyncContext;
     const poll = pollNtfy(database, "manual", context);
     await vi.runAllTimersAsync();
     await expect(poll).resolves.toMatchObject({ postsIngested: 2 });
-    expect(database.prepare("SELECT post_id FROM saved_posts ORDER BY post_id").all()).toEqual([
-      { post_id: "one" }, { post_id: "two" },
-    ]);
+    expect(
+      database
+        .prepare("SELECT post_id FROM saved_posts ORDER BY post_id")
+        .all(),
+    ).toEqual([{ post_id: "one" }, { post_id: "two" }]);
   });
 });

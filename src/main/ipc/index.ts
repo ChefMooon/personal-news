@@ -19,7 +19,16 @@ import {
 import { isElectronHarnessRun } from "../harness-mode";
 import { dispatchFeatureEnabledChangeWithRollback } from "../features/feature-dispatcher";
 import { isFeatureEnabled } from "../features/feature-state";
-import { isAllowedGenericSettingKey, isExactHttpsHost, isTrustedIpcSenderIdentity, isTrustedRendererUrl, isValidGenericSettingValue, parseExternalHttpUrl, sameCanonicalPath, setSyncIpcRejectionResult } from "../security/ipc-policy";
+import {
+  isAllowedGenericSettingKey,
+  isExactHttpsHost,
+  isTrustedIpcSenderIdentity,
+  isTrustedRendererUrl,
+  isValidGenericSettingValue,
+  parseExternalHttpUrl,
+  sameCanonicalPath,
+  setSyncIpcRejectionResult,
+} from "../security/ipc-policy";
 import { fetchBoundedText } from "../security/network";
 import {
   clearDevTestData,
@@ -159,7 +168,12 @@ import {
   setScriptEmitters,
   syncScriptsFromHomeDir,
 } from "../sources/scripts/index";
-import { isPathWithinDirectory, isPythonScriptFilePath, isScriptScheduleInputShape, validateScriptUpdateFields } from "../sources/scripts/policy";
+import {
+  isPathWithinDirectory,
+  isPythonScriptFilePath,
+  isScriptScheduleInputShape,
+  validateScriptUpdateFields,
+} from "../sources/scripts/policy";
 import {
   getNotificationPreferences,
   setNotificationPreferences,
@@ -192,12 +206,16 @@ const BUILT_IN_THEME_IDS = new Set(["system", "light", "dark"]);
 const THEME_TOKEN_KEY_PATTERN = /^--[a-z0-9-]+$/i;
 let trustedIpcWebContents: Electron.WebContents | null = null;
 
-export function setTrustedIpcWebContents(webContents: Electron.WebContents): void {
+export function setTrustedIpcWebContents(
+  webContents: Electron.WebContents,
+): void {
   trustedIpcWebContents = webContents;
 }
 
 function isProviderHost(url: URL, domains: string[]): boolean {
-  return domains.some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`));
+  return domains.some(
+    (domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`),
+  );
 }
 
 function providerRedirectPolicy(domains: string[]) {
@@ -208,11 +226,28 @@ function exactHttpsRedirectPolicy(hostname: string) {
   return (_from: URL, to: URL): boolean => isExactHttpsHost(to, hostname);
 }
 
-function isTrustedIpcSender(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean {
+function isTrustedIpcSender(
+  event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent,
+): boolean {
   const frame = event.senderFrame;
-  if (!frame || event.sender.isDestroyed() || !isTrustedIpcSenderIdentity(event.sender, event.sender.mainFrame, frame, trustedIpcWebContents)) return false;
+  if (
+    !frame ||
+    event.sender.isDestroyed() ||
+    !isTrustedIpcSenderIdentity(
+      event.sender,
+      event.sender.mainFrame,
+      frame,
+      trustedIpcWebContents,
+    )
+  )
+    return false;
   try {
-    return isTrustedRendererUrl(frame.url, app.isPackaged, process.env["ELECTRON_RENDERER_URL"], join(__dirname, "../renderer/index.html"));
+    return isTrustedRendererUrl(
+      frame.url,
+      app.isPackaged,
+      process.env["ELECTRON_RENDERER_URL"],
+      join(__dirname, "../renderer/index.html"),
+    );
   } catch {
     return false;
   }
@@ -220,15 +255,24 @@ function isTrustedIpcSender(event: Electron.IpcMainEvent | Electron.IpcMainInvok
 }
 
 const guardedIpcMain = {
-  handle: (channel: string, listener: (event: Electron.IpcMainInvokeEvent, ...args: any[]) => any) =>
+  handle: (
+    channel: string,
+    listener: (event: Electron.IpcMainInvokeEvent, ...args: any[]) => any,
+  ) =>
     electronIpcMain.handle(channel, (event, ...args) => {
       if (!isTrustedIpcSender(event)) throw new Error("Untrusted IPC sender.");
       return listener(event, ...args);
     }),
-  on: (channel: string, listener: (event: Electron.IpcMainEvent, ...args: any[]) => void) =>
+  on: (
+    channel: string,
+    listener: (event: Electron.IpcMainEvent, ...args: any[]) => void,
+  ) =>
     electronIpcMain.on(channel, (event, ...args) => {
       if (!isTrustedIpcSender(event)) {
-        if (channel === IPC.SETTINGS_GET_THEME_SYNC || channel === IPC.SETTINGS_GET_SIDEBAR_CONFIG_SYNC) {
+        if (
+          channel === IPC.SETTINGS_GET_THEME_SYNC ||
+          channel === IPC.SETTINGS_GET_SIDEBAR_CONFIG_SYNC
+        ) {
           setSyncIpcRejectionResult(event);
         }
         return;
@@ -653,7 +697,12 @@ async function validateYouTubeApiKey(
   });
   const { response, text } = await fetchBoundedText(
     `https://www.googleapis.com/youtube/v3/videos?${params.toString()}`,
-    { timeoutMs: 10_000, maxBytes: 256_000, maxRedirects: 2, validateRedirect: exactHttpsRedirectPolicy("www.googleapis.com") },
+    {
+      timeoutMs: 10_000,
+      maxBytes: 256_000,
+      maxRedirects: 2,
+      validateRedirect: exactHttpsRedirectPolicy("www.googleapis.com"),
+    },
   );
   const payload = JSON.parse(text) as { error?: { message?: string } };
   if (!response.ok || payload.error) {
@@ -766,7 +815,12 @@ async function fetchChannelById(
   });
   const { response, text } = await fetchBoundedText(
     `https://www.googleapis.com/youtube/v3/channels?${params.toString()}`,
-    { timeoutMs: 10_000, maxBytes: 512_000, maxRedirects: 2, validateRedirect: exactHttpsRedirectPolicy("www.googleapis.com") },
+    {
+      timeoutMs: 10_000,
+      maxBytes: 512_000,
+      maxRedirects: 2,
+      validateRedirect: exactHttpsRedirectPolicy("www.googleapis.com"),
+    },
   );
   const payload = JSON.parse(text) as {
     items?: Array<{
@@ -815,7 +869,9 @@ async function fetchChannelFromRss(
 ): Promise<YtChannel | null> {
   const feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
   const { response, text: xml } = await fetchBoundedText(feedUrl, {
-    timeoutMs: 10_000, maxBytes: 1_000_000, maxRedirects: 3,
+    timeoutMs: 10_000,
+    maxBytes: 1_000_000,
+    maxRedirects: 3,
     validateRedirect: providerRedirectPolicy(["youtube.com"]),
   });
   if (!response.ok) {
@@ -931,7 +987,9 @@ async function resolveChannelIdFromPage(url: string): Promise<{
     return { channelId: null, title: null, thumbnailUrl: null };
   }
   const { response, text: html } = await fetchBoundedText(url, {
-    timeoutMs: 12_000, maxBytes: 2_000_000, maxRedirects: 4,
+    timeoutMs: 12_000,
+    maxBytes: 2_000_000,
+    maxRedirects: 4,
     validateRedirect: providerRedirectPolicy(allowedYoutubeDomains),
   });
   logYouTubeResolveDebug("resolveChannelIdFromPage:response", {
@@ -1865,20 +1923,25 @@ export function registerIpcHandlers(): void {
   );
 
   // youtube:pollNow
-  ipcMain.handle(IPC.YOUTUBE_POLL_NOW, async (): Promise<IpcMutationResult & import("../../shared/sync").SyncCancelFields> => {
-    try {
-      const outcome = await triggerYouTubePollNow();
-      return { ok: true, error: null, ...cancelFields(outcome) };
-    } catch (error) {
-      return {
-        ok: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to poll YouTube RSS feeds.",
-      };
-    }
-  });
+  ipcMain.handle(
+    IPC.YOUTUBE_POLL_NOW,
+    async (): Promise<
+      IpcMutationResult & import("../../shared/sync").SyncCancelFields
+    > => {
+      try {
+        const outcome = await triggerYouTubePollNow();
+        return { ok: true, error: null, ...cancelFields(outcome) };
+      } catch (error) {
+        return {
+          ok: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Failed to poll YouTube RSS feeds.",
+        };
+      }
+    },
+  );
 
   // youtube:clearVideosCache
   ipcMain.handle(
@@ -2336,7 +2399,11 @@ export function registerIpcHandlers(): void {
         const postId = metadata.postId;
         const savedAt = Math.floor(Date.now() / 1000);
 
-        const metadataStatus = persistSavedPost(db, { ...metadata, savedAt, tags: normalizedTags });
+        const metadataStatus = persistSavedPost(db, {
+          ...metadata,
+          savedAt,
+          tags: normalizedTags,
+        });
 
         emitRedditUpdated();
         return { ok: true, error: null, created: true, postId, metadataStatus };
@@ -2494,7 +2561,9 @@ export function registerIpcHandlers(): void {
       messagesReceived: result.messagesReceived,
       linkOnlyCount: result.linkOnlyCount,
       lastPolledAt,
-      ...(result.cancelled ? { cancelled: true, progress: result.progress } : {}),
+      ...(result.cancelled
+        ? { cancelled: true, progress: result.progress }
+        : {}),
     };
   });
 
@@ -2632,7 +2701,10 @@ export function registerIpcHandlers(): void {
       }
 
       if (!isPythonScriptFilePath(normalizedPath)) {
-        return { ok: false, error: "Script path must be an absolute .py file." };
+        return {
+          ok: false,
+          error: "Script path must be an absolute .py file.",
+        };
       }
       const db = getDb();
       const existingScript = db
@@ -2642,17 +2714,41 @@ export function registerIpcHandlers(): void {
       try {
         const existingPath = realpathSync(existingScript.file_path);
         normalizedPath = realpathSync(normalizedPath);
-        if (!statSync(normalizedPath).isFile() || !sameCanonicalPath(existingPath, normalizedPath)) {
-          return { ok: false, error: "Script file paths cannot be changed and must remain existing files." };
+        if (
+          !statSync(normalizedPath).isFile() ||
+          !sameCanonicalPath(existingPath, normalizedPath)
+        ) {
+          return {
+            ok: false,
+            error:
+              "Script file paths cannot be changed and must remain existing files.",
+          };
         }
-        if (!isBundledRedditDigestScript({ id: input.id, file_path: normalizedPath })) {
+        if (
+          !isBundledRedditDigestScript({
+            id: input.id,
+            file_path: normalizedPath,
+          })
+        ) {
           const scriptHomeDir = getSetting("script_home_dir");
-          if (!scriptHomeDir || !statSync(scriptHomeDir).isDirectory() || !isPathWithinDirectory(normalizedPath, realpathSync(scriptHomeDir))) {
-            return { ok: false, error: "Script must remain inside the configured script directory." };
+          if (
+            !scriptHomeDir ||
+            !statSync(scriptHomeDir).isDirectory() ||
+            !isPathWithinDirectory(normalizedPath, realpathSync(scriptHomeDir))
+          ) {
+            return {
+              ok: false,
+              error:
+                "Script must remain inside the configured script directory.",
+            };
           }
         }
       } catch {
-        return { ok: false, error: "Script file must exist inside the configured script directory." };
+        return {
+          ok: false,
+          error:
+            "Script file must exist inside the configured script directory.",
+        };
       }
 
       const schedule = normalizeScriptSchedule(input.schedule);
@@ -2705,7 +2801,8 @@ export function registerIpcHandlers(): void {
       if (!Number.isInteger(scriptId) || scriptId <= 0) {
         return { ok: false, error: "Invalid script ID." };
       }
-      if (!isScriptScheduleInputShape(scheduleInput)) return { ok: false, error: "Invalid script schedule." };
+      if (!isScriptScheduleInputShape(scheduleInput))
+        return { ok: false, error: "Invalid script schedule." };
 
       const schedule = normalizeScriptSchedule(scheduleInput);
       if (schedule.error) {
@@ -2749,7 +2846,8 @@ export function registerIpcHandlers(): void {
       if (!Number.isInteger(scriptId) || scriptId <= 0) {
         return { ok: false, error: "Invalid script ID." };
       }
-      if (typeof enabled !== "boolean") return { ok: false, error: "Invalid enabled state." };
+      if (typeof enabled !== "boolean")
+        return { ok: false, error: "Invalid enabled state." };
 
       const db = getDb();
       const existing = db
@@ -3573,16 +3671,26 @@ export function registerIpcHandlers(): void {
     async (
       _event,
       locationId?: string,
-    ): Promise<IpcMutationResult & import("../../shared/sync").SyncCancelFields & { refreshedCount: number }> => {
+    ): Promise<
+      IpcMutationResult &
+        import("../../shared/sync").SyncCancelFields & {
+          refreshedCount: number;
+        }
+    > => {
       try {
         const outcome = await triggerWeatherRefresh(locationId);
         const refreshedCount =
           outcome.status === "completed"
             ? outcome.value
             : outcome.status === "cancelled"
-              ? outcome.value ?? outcome.progress.completed
+              ? (outcome.value ?? outcome.progress.completed)
               : 0;
-        return { ok: true, error: null, refreshedCount, ...cancelFields(outcome) };
+        return {
+          ok: true,
+          error: null,
+          refreshedCount,
+          ...cancelFields(outcome),
+        };
       } catch (error) {
         return {
           ok: false,
@@ -3626,7 +3734,14 @@ export function registerIpcHandlers(): void {
       try {
         return await triggerAstronomyRefresh(locationId);
       } catch (error) {
-        return { ok: false, error: error instanceof Error ? error.message : "Failed to refresh astronomy data.", refreshedCount: 0 };
+        return {
+          ok: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Failed to refresh astronomy data.",
+          refreshedCount: 0,
+        };
       }
     },
   );
@@ -3637,7 +3752,14 @@ export function registerIpcHandlers(): void {
       try {
         return await triggerAstronomyRefresh();
       } catch (error) {
-        return { ok: false, error: error instanceof Error ? error.message : "Failed to refresh astronomy data.", refreshedCount: 0 };
+        return {
+          ok: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Failed to refresh astronomy data.",
+          refreshedCount: 0,
+        };
       }
     },
   );
@@ -3667,19 +3789,22 @@ export function registerIpcHandlers(): void {
 
   // settings:get (generic)
   ipcMain.handle(IPC.SETTINGS_GET, (_event, key: string): string | null => {
-    if (!isAllowedGenericSettingKey(key, isElectronHarnessRun()) || key === YOUTUBE_API_KEY_SETTING) {
-      throw new Error("Setting is not available through the generic settings channel.");
+    if (
+      !isAllowedGenericSettingKey(key, isElectronHarnessRun()) ||
+      key === YOUTUBE_API_KEY_SETTING
+    ) {
+      throw new Error(
+        "Setting is not available through the generic settings channel.",
+      );
     }
     return getSetting(key);
   });
 
-  ipcMain.handle(
-    IPC.SETTINGS_GET_ONBOARDING_STATE,
-    (): OnboardingState => getOnboardingState(),
+  ipcMain.handle(IPC.SETTINGS_GET_ONBOARDING_STATE, (): OnboardingState =>
+    getOnboardingState(),
   );
-  ipcMain.handle(
-    IPC.SETTINGS_COMPLETE_ONBOARDING,
-    (): IpcMutationResult => completeOnboarding(),
+  ipcMain.handle(IPC.SETTINGS_COMPLETE_ONBOARDING, (): IpcMutationResult =>
+    completeOnboarding(),
   );
   ipcMain.handle(
     IPC.SETTINGS_MARK_FEATURES_SEEN,
@@ -3705,9 +3830,12 @@ export function registerIpcHandlers(): void {
   });
 
   // updates:getPendingWhatsNew
-  ipcMain.handle(IPC.UPDATES_GET_PENDING_WHATS_NEW, (): WhatsNewPayload | null => {
-    return getPendingWhatsNew();
-  });
+  ipcMain.handle(
+    IPC.UPDATES_GET_PENDING_WHATS_NEW,
+    (): WhatsNewPayload | null => {
+      return getPendingWhatsNew();
+    },
+  );
 
   // updates:getCurrentReleaseNotes
   ipcMain.handle(
@@ -3731,11 +3859,18 @@ export function registerIpcHandlers(): void {
         if (!request || typeof request !== "object") {
           return { ok: false, error: "Invalid simulated update request." };
         }
-        const { version, releaseNotesHtml } = request as Partial<SimulateUpdateStatusRequest>;
-        if (typeof version !== "string" || typeof releaseNotesHtml !== "string") {
+        const { version, releaseNotesHtml } =
+          request as Partial<SimulateUpdateStatusRequest>;
+        if (
+          typeof version !== "string" ||
+          typeof releaseNotesHtml !== "string"
+        ) {
           return { ok: false, error: "Invalid simulated update request." };
         }
-        return simulateDownloadedUpdateForHarness({ version, releaseNotesHtml });
+        return simulateDownloadedUpdateForHarness({
+          version,
+          releaseNotesHtml,
+        });
       },
     );
   }
@@ -3744,17 +3879,31 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     IPC.SETTINGS_SET,
     (_event, key: string, value: string): void => {
-      if (typeof key !== "string" || typeof value !== "string" || key.length > 128 || value.length > 100_000 || key === YOUTUBE_API_KEY_SETTING) {
+      if (
+        typeof key !== "string" ||
+        typeof value !== "string" ||
+        key.length > 128 ||
+        value.length > 100_000 ||
+        key === YOUTUBE_API_KEY_SETTING
+      ) {
         throw new Error("Invalid generic setting update.");
       }
-      if (!isAllowedGenericSettingKey(key, isElectronHarnessRun())) throw new Error("Setting is not available through the generic settings channel.");
+      if (!isAllowedGenericSettingKey(key, isElectronHarnessRun()))
+        throw new Error(
+          "Setting is not available through the generic settings channel.",
+        );
       if (!isValidGenericSettingValue(key, value)) {
         throw new Error("Invalid boolean setting value.");
       }
       if (key === "ntfy_server_url") {
         let parsed: URL;
-        try { parsed = new URL(value); } catch { throw new Error("Invalid ntfy server URL."); }
-        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("Invalid ntfy server URL.");
+        try {
+          parsed = new URL(value);
+        } catch {
+          throw new Error("Invalid ntfy server URL.");
+        }
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:")
+          throw new Error("Invalid ntfy server URL.");
       }
       let persistedValue = value;
       if (key === "script_home_dir") {
@@ -3763,7 +3912,8 @@ export function registerIpcHandlers(): void {
         }
         if (value.trim()) {
           try {
-            if (!statSync(value).isDirectory()) throw new Error("Not a directory.");
+            if (!statSync(value).isDirectory())
+              throw new Error("Not a directory.");
             persistedValue = realpathSync(value);
           } catch {
             throw new Error("Script home must be an existing directory.");
@@ -3777,8 +3927,7 @@ export function registerIpcHandlers(): void {
           ? getSetting(key)
           : null;
       const featureId = getFeatureIdForSettingKey(key);
-      const previousFeatureValue =
-        featureId !== null ? getSetting(key) : null;
+      const previousFeatureValue = featureId !== null ? getSetting(key) : null;
       const wasEnabled = featureId ? isFeatureEnabled(featureId) : null;
       setSetting(key, persistedValue);
       if (key === "script_home_dir" && previousValue !== persistedValue) {
@@ -3820,30 +3969,47 @@ export function registerIpcHandlers(): void {
   );
 
   // shell:openExternal
-  ipcMain.handle(IPC.SHELL_OPEN_EXTERNAL, async (_event, url: string): Promise<void> => {
-    const parsed = parseExternalHttpUrl(url);
-    if (!parsed) throw new Error("Only HTTP and HTTPS links can be opened.");
-    await shell.openExternal(parsed.toString());
-  });
+  ipcMain.handle(
+    IPC.SHELL_OPEN_EXTERNAL,
+    async (_event, url: string): Promise<void> => {
+      const parsed = parseExternalHttpUrl(url);
+      if (!parsed) throw new Error("Only HTTP and HTTPS links can be opened.");
+      await shell.openExternal(parsed.toString());
+    },
+  );
 
   // shell:openPath
   ipcMain.handle(
     IPC.SHELL_OPEN_PATH,
     async (_event, folderPath: string): Promise<string> => {
       const configuredDirectory = getSetting("script_home_dir");
-      if (typeof folderPath !== "string" || folderPath.length > 32_768 || !configuredDirectory) {
+      if (
+        typeof folderPath !== "string" ||
+        folderPath.length > 32_768 ||
+        !configuredDirectory
+      ) {
         throw new Error("Only the configured script directory can be opened.");
       }
       let requestedRealPath: string;
       let configuredRealPath: string;
       try {
-        const [requestedInfo, configuredInfo] = await Promise.all([stat(folderPath), stat(configuredDirectory)]);
+        const [requestedInfo, configuredInfo] = await Promise.all([
+          stat(folderPath),
+          stat(configuredDirectory),
+        ]);
         if (!requestedInfo.isDirectory() || !configuredInfo.isDirectory()) {
-          throw new Error("The configured script path must be an existing directory.");
+          throw new Error(
+            "The configured script path must be an existing directory.",
+          );
         }
-        [requestedRealPath, configuredRealPath] = await Promise.all([realpath(folderPath), realpath(configuredDirectory)]);
+        [requestedRealPath, configuredRealPath] = await Promise.all([
+          realpath(folderPath),
+          realpath(configuredDirectory),
+        ]);
       } catch {
-        throw new Error("The configured script path must be an existing directory.");
+        throw new Error(
+          "The configured script path must be an existing directory.",
+        );
       }
       if (!sameCanonicalPath(requestedRealPath, configuredRealPath)) {
         throw new Error("Only the configured script directory can be opened.");

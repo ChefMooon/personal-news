@@ -168,11 +168,14 @@ export function getFirstDifferentGame(
     return null;
   }
 
-  return events.find(
-    (event) =>
-      event.eventId !== excludedEventId &&
-      resolveTrackedTeamSide(event, team.teamId, team.name, team.leagueId) !== null,
-  ) ?? null;
+  return (
+    events.find(
+      (event) =>
+        event.eventId !== excludedEventId &&
+        resolveTrackedTeamSide(event, team.teamId, team.name, team.leagueId) !==
+          null,
+    ) ?? null
+  );
 }
 
 export function computeStreak(

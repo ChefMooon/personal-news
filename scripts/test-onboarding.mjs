@@ -4,7 +4,10 @@ import { runElectronHarness } from "./electron-playwright-harness.mjs";
 const observeOnboardingState = (page) =>
   page.evaluate(() => window.api.invoke("settings:getOnboardingState"));
 const observeSetting = (page, key) =>
-  page.evaluate((settingKey) => window.api.invoke("settings:get", settingKey), key);
+  page.evaluate(
+    (settingKey) => window.api.invoke("settings:get", settingKey),
+    key,
+  );
 const assertButtonInsideViewport = async (button, viewportHeight) => {
   const bounds = await button.boundingBox();
   assert(bounds, "Expected onboarding button to be visible");
@@ -61,9 +64,8 @@ const optInResult = await runElectronHarness({
       assert(detailSteps < 6, "Onboarding did not reach its Finish step");
       const stepLabel = wizard.getByText(/^Step \d+ of \d+$/);
       const label = await stepLabel.innerText();
-      const [, currentStep, totalSteps] = label.match(
-        /^Step (\d+) of (\d+)$/,
-      ) ?? [];
+      const [, currentStep, totalSteps] =
+        label.match(/^Step (\d+) of (\d+)$/) ?? [];
       assert(currentStep && totalSteps, `Unexpected step indicator: ${label}`);
       assert(
         Number(currentStep) < Number(totalSteps),
@@ -123,7 +125,10 @@ const optInResult = await runElectronHarness({
         0,
         "What's in this version should be absent without bundled notes",
       );
-      record("whats-new", "No bundled release notes are available for this version");
+      record(
+        "whats-new",
+        "No bundled release notes are available for this version",
+      );
     }
 
     await finishButton.click();
@@ -140,23 +145,34 @@ const optInResult = await runElectronHarness({
       "youtube_enabled",
       "saved_posts_enabled",
     ]) {
-      assert.equal(await observeSetting(page, key), "false", `${key} should be false`);
+      assert.equal(
+        await observeSetting(page, key),
+        "false",
+        `${key} should be false`,
+      );
     }
     await page.getByRole("link", { name: "Sports", exact: true }).waitFor({
       state: "detached",
     });
-    record("completion", "Completion marker, disabled flags, and hidden Sports link verified");
+    record(
+      "completion",
+      "Completion marker, disabled flags, and hidden Sports link verified",
+    );
 
     await page.reload();
     await page.getByRole("link", { name: "Settings", exact: true }).waitFor();
     assert.equal((await observeOnboardingState(page)).required, false);
     assert.equal(
-      await page.getByRole("dialog", { name: "Welcome to Personal News" }).count(),
+      await page
+        .getByRole("dialog", { name: "Welcome to Personal News" })
+        .count(),
       0,
       "Wizard reappeared after reload",
     );
     await page.getByRole("link", { name: "Settings", exact: true }).click();
-    await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    await page
+      .getByRole("heading", { name: "Settings", exact: true })
+      .waitFor();
     await page.getByRole("tab", { name: "Features", exact: true }).click();
 
     const expectedSwitches = [
@@ -178,10 +194,15 @@ const optInResult = await runElectronHarness({
         `Unexpected Features switch state for ${feature}`,
       );
     }
-    record("features", "All six Features switches match the persisted onboarding choices");
+    record(
+      "features",
+      "All six Features switches match the persisted onboarding choices",
+    );
   },
 });
-console.log(`Onboarding opt-in harness passed; artifacts: ${optInResult.artifacts}`);
+console.log(
+  `Onboarding opt-in harness passed; artifacts: ${optInResult.artifacts}`,
+);
 
 const defaultOffResult = await runElectronHarness({
   name: "onboarding-default-off",
@@ -190,7 +211,9 @@ const defaultOffResult = await runElectronHarness({
     assert.equal((await observeOnboardingState(page)).required, false);
     await page.waitForTimeout(500);
     assert.equal(
-      await page.getByRole("dialog", { name: "Welcome to Personal News" }).count(),
+      await page
+        .getByRole("dialog", { name: "Welcome to Personal News" })
+        .count(),
       0,
       "Wizard appeared without onboarding opt-in",
     );

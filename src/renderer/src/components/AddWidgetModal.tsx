@@ -235,10 +235,7 @@ export function AddWidgetModal({
         {/* Scrollable content */}
         <div className="flex-1 overflow-auto p-5">
           {phase === "pick" ? (
-            <WidgetPicker
-              onSelect={selectModule}
-              isEnabled={isEnabled}
-            />
+            <WidgetPicker onSelect={selectModule} isEnabled={isEnabled} />
           ) : (
             <ConfigureForm
               moduleId={selectedModuleId!}

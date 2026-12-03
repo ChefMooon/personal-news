@@ -21,7 +21,8 @@ export function useWeatherSnapshot(locationId: string | null): {
   const requestId = useRef(0);
   const hasSnapshot = locationId != null && result?.locationId === locationId;
   const snapshot = hasSnapshot ? result.snapshot : null;
-  const error = errorState?.locationId === locationId ? errorState.message : null;
+  const error =
+    errorState?.locationId === locationId ? errorState.message : null;
   const loading = locationId != null && !hasSnapshot && !error;
   const refreshing = locationId != null && hasSnapshot && fetching;
 
@@ -48,9 +49,7 @@ export function useWeatherSnapshot(locationId: string | null): {
       .catch((err) => {
         if (id === requestId.current) {
           const message =
-            err instanceof Error
-              ? err.message
-              : "Failed to load weather data.";
+            err instanceof Error ? err.message : "Failed to load weather data.";
           setErrorState({ locationId, message });
           toast.error(message);
         }

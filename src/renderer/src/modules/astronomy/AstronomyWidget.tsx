@@ -192,19 +192,22 @@ function AstronomyWidget(): React.ReactElement {
 
   const startRefresh = async (): Promise<AstronomyRefreshResult> => {
     if (!featureEnabled || !effectiveLocationId) {
-      return { ok: false, error: "Astronomy is unavailable.", refreshedCount: 0 };
+      return {
+        ok: false,
+        error: "Astronomy is unavailable.",
+        refreshedCount: 0,
+      };
     }
     const now = Date.now();
     const previousRefreshAt = lastManualRefreshAt.current;
-    if (
-      previousRefreshAt != null &&
-      now - previousRefreshAt < 60_000
-    ) {
-      const secsLeft = Math.ceil(
-        (60_000 - (now - previousRefreshAt)) / 1000,
-      );
+    if (previousRefreshAt != null && now - previousRefreshAt < 60_000) {
+      const secsLeft = Math.ceil((60_000 - (now - previousRefreshAt)) / 1000);
       toast.warning(`Please wait ${secsLeft}s before refreshing again.`);
-      return { ok: false, error: "Refresh is cooling down.", refreshedCount: 0 };
+      return {
+        ok: false,
+        error: "Refresh is cooling down.",
+        refreshedCount: 0,
+      };
     }
 
     lastManualRefreshAt.current = now;
@@ -215,7 +218,9 @@ function AstronomyWidget(): React.ReactElement {
       )) as AstronomyRefreshResult;
       if (result.cancelled) {
         lastManualRefreshAt.current = previousRefreshAt;
-        toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
+        toast.info(
+          formatStoppedNote(result.progress ?? { completed: 0, total: 0 }),
+        );
         return result;
       }
       if (!result.ok) {
@@ -230,7 +235,10 @@ function AstronomyWidget(): React.ReactElement {
       );
       return result;
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to refresh astronomy data.";
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Failed to refresh astronomy data.";
       toast.error(message);
       return { ok: false, error: message, refreshedCount: 0 };
     }

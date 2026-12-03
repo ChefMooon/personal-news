@@ -1,7 +1,14 @@
 import React from "react";
-import type { Block, Inline, ListItem } from "../../../shared/release-notes-markdown.mjs";
+import type {
+  Block,
+  Inline,
+  ListItem,
+} from "../../../shared/release-notes-markdown.mjs";
 import type { ReleaseNotesDocument } from "../../../shared/ipc-types";
-import { getSafeExternalHref, openReleaseNotesLink } from "../lib/release-notes";
+import {
+  getSafeExternalHref,
+  openReleaseNotesLink,
+} from "../lib/release-notes";
 
 interface ReleaseNotesViewProps {
   notes: ReleaseNotesDocument;
@@ -25,11 +32,7 @@ export function ReleaseNotesView({
             </code>
           ) : null;
         case "bold":
-          return (
-            <strong key={key}>
-              {renderInline(part.children, key)}
-            </strong>
-          );
+          return <strong key={key}>{renderInline(part.children, key)}</strong>;
         case "italic":
           return <em key={key}>{renderInline(part.children, key)}</em>;
         case "link": {
@@ -79,7 +82,9 @@ export function ReleaseNotesView({
     if (!block || typeof block !== "object") return null;
     const current = block as Block;
     if (current.type === "paragraph") {
-      return <p key={key}>{renderInline(current.inline, `paragraph-${key}`)}</p>;
+      return (
+        <p key={key}>{renderInline(current.inline, `paragraph-${key}`)}</p>
+      );
     }
     if (current.type === "list") {
       const items = Array.isArray(current.items) ? current.items : [];
@@ -101,10 +106,7 @@ export function ReleaseNotesView({
       section.blocks.length > 0,
   );
 
-  if (
-    !hasRenderableSections &&
-    typeof notes.fallbackText === "string"
-  ) {
+  if (!hasRenderableSections && typeof notes.fallbackText === "string") {
     return (
       <p className="whitespace-pre-wrap break-words">{notes.fallbackText}</p>
     );

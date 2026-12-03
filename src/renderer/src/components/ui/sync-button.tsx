@@ -5,7 +5,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 import type { SyncStatus } from "../../hooks/useSyncState";
 import type { SyncProgress } from "../../../../shared/sync";
 
-export interface SyncButtonProps extends Omit<ButtonProps, "onClick" | "children" | "variant"> {
+export interface SyncButtonProps extends Omit<
+  ButtonProps,
+  "onClick" | "children" | "variant"
+> {
   status: SyncStatus;
   onClick: ButtonProps["onClick"];
   idleLabel?: string;
@@ -143,7 +146,9 @@ export function SyncButton({
           : "focus-visible:ring-2 focus-visible:ring-ring",
         status === "stopping" ? "cursor-wait opacity-60" : "",
         className,
-      ].filter(Boolean).join(" ")}
+      ]
+        .filter(Boolean)
+        .join(" ")}
       aria-label={copy.name}
       aria-disabled={status === "stopping" || undefined}
       onClick={(event) => {
@@ -155,7 +160,10 @@ export function SyncButton({
       }}
     >
       {status === "idle" ? (
-        <RefreshCw aria-hidden="true" className={iconOnly ? "h-4 w-4 shrink-0" : undefined} />
+        <RefreshCw
+          aria-hidden="true"
+          className={iconOnly ? "h-4 w-4 shrink-0" : undefined}
+        />
       ) : (
         <span
           className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center"

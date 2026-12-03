@@ -124,7 +124,8 @@ export function AddSavedPostModal({
         IPC.REDDIT_PREVIEW_SAVED_POST_METADATA,
         payload,
       );
-      if (requestId === previewRequest.current) setPreview(result as SavedPostMetadataPreview);
+      if (requestId === previewRequest.current)
+        setPreview(result as SavedPostMetadataPreview);
     } catch (err) {
       if (requestId === previewRequest.current) setPreview(null);
       toast.error(
@@ -197,13 +198,21 @@ export function AddSavedPostModal({
         IPC.REDDIT_CREATE_SAVED_POST,
         payload,
       );
-      const response = result as { ok?: boolean; error?: string | null; metadataStatus?: "link_only" | null };
+      const response = result as {
+        ok?: boolean;
+        error?: string | null;
+        metadataStatus?: "link_only" | null;
+      };
       if (!response.ok) {
         toast.error(response.error ?? "Failed to save post.");
         return;
       }
 
-      toast.success(response.metadataStatus === "link_only" ? "Reddit link saved without metadata." : "Saved post added.");
+      toast.success(
+        response.metadataStatus === "link_only"
+          ? "Reddit link saved without metadata."
+          : "Saved post added.",
+      );
       onOpenChange(false);
       onSaved?.();
     } catch (err) {
@@ -391,7 +400,9 @@ export function AddSavedPostModal({
                         {preview.title}
                       </p>
                     </div>
-                    {preview.description ? <p className="line-clamp-3">{preview.description}</p> : null}
+                    {preview.description ? (
+                      <p className="line-clamp-3">{preview.description}</p>
+                    ) : null}
                     <div className="flex flex-wrap gap-2 text-xs">
                       <span className="rounded-full bg-background px-2 py-1">
                         Source: {preview.source}
@@ -408,8 +419,13 @@ export function AddSavedPostModal({
                       ) : null}
                     </div>
                     {preview.metadataStatus === "link_only" ? (
-                      <p role="status" className="text-amber-700 dark:text-amber-300">
-                        Link only: Reddit requires sign-in for post metadata. The link and your note will be saved without requesting Reddit metadata.
+                      <p
+                        role="status"
+                        className="text-amber-700 dark:text-amber-300"
+                      >
+                        Link only: Reddit requires sign-in for post metadata.
+                        The link and your note will be saved without requesting
+                        Reddit metadata.
                       </p>
                     ) : null}
                     {preview.tags.length > 0 ? (

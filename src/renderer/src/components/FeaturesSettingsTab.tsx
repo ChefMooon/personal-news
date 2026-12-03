@@ -83,9 +83,7 @@ export function FeaturesSettingsTab(): React.ReactElement {
       .invoke(IPC.SETTINGS_GET_ONBOARDING_STATE)
       .then((result) => {
         const state = result as OnboardingState;
-        const ids = [
-          ...new Set(state.unseenFeatureIds.filter(isFeatureId)),
-        ];
+        const ids = [...new Set(state.unseenFeatureIds.filter(isFeatureId))];
         if (!active) return;
         shownFeatureIds = ids;
         setUnseenFeatureIds(ids);

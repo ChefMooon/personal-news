@@ -42,10 +42,12 @@ async function assertVisibleLayoutHasNoGaps(page, expectedIds) {
     return (
       widgets.map(({ id }) => id).join(",") === ids.join(",") &&
       Math.abs(widgets[0].top - gridTop) <= 2 &&
-      widgets.slice(1).every(
-        (widget, index) =>
-          Math.abs(widget.top - widgets[index].bottom - 16) <= 2,
-      )
+      widgets
+        .slice(1)
+        .every(
+          (widget, index) =>
+            Math.abs(widget.top - widgets[index].bottom - 16) <= 2,
+        )
     );
   }, expectedIds);
   const measurements = await page.evaluate(() => {
@@ -101,44 +103,46 @@ try {
   await page.locator("[data-dashboard-tab-id]").first().waitFor();
 
   const delayedYouTubePage = await context.newPage();
-  await delayedYouTubePage.addInitScript((scenario) => {
-    sessionStorage.setItem(
-      "__rendererBrowserScenario",
-      JSON.stringify(scenario),
-    );
-  }, {
-    settingsOverrides: { youtube_enabled: "false" },
-    youtubeEnabledLoadDelayMs: 1000,
-  });
-  await delayedYouTubePage.goto(
-    `http://127.0.0.1:${address.port}/youtube`,
+  await delayedYouTubePage.addInitScript(
+    (scenario) => {
+      sessionStorage.setItem(
+        "__rendererBrowserScenario",
+        JSON.stringify(scenario),
+      );
+    },
+    {
+      settingsOverrides: { youtube_enabled: "false" },
+      youtubeEnabledLoadDelayMs: 1000,
+    },
   );
+  await delayedYouTubePage.goto(`http://127.0.0.1:${address.port}/youtube`);
   await delayedYouTubePage
     .getByText("Loading YouTube settings...", { exact: true })
     .waitFor();
   assert(
-    (await delayedYouTubePage.getByText("YouTube is disabled.", { exact: true }).count()) ===
-      0,
+    (await delayedYouTubePage
+      .getByText("YouTube is disabled.", { exact: true })
+      .count()) === 0,
     "YouTube displayed its disabled state before the feature setting loaded",
   );
   assert(
-    (await delayedYouTubePage.getByRole("link", { name: "YouTube" }).count()) ===
-      0,
+    (await delayedYouTubePage
+      .getByRole("link", { name: "YouTube" })
+      .count()) === 0,
     "Sidebar displayed YouTube before the feature setting loaded",
   );
   await delayedYouTubePage
     .getByText("YouTube is disabled.", { exact: true })
     .waitFor();
   assert(
-    (await delayedYouTubePage.getByRole("link", { name: "YouTube" }).count()) ===
-      0,
+    (await delayedYouTubePage
+      .getByRole("link", { name: "YouTube" })
+      .count()) === 0,
     "Sidebar displayed YouTube after its setting resolved disabled",
   );
   await delayedYouTubePage.close();
 
-  const fixtures = await page.evaluate(
-    () => window.__rendererBrowserFixtures,
-  );
+  const fixtures = await page.evaluate(() => window.__rendererBrowserFixtures);
   const instances = fixtures.views.flatMap((view) =>
     view.layout.widget_order
       .map((id) => view.layout.widget_instances[id])
@@ -332,7 +336,9 @@ try {
   await page
     .locator(`[data-widget-instance-id="${redditDigest.instanceId}"]`)
     .waitFor({ state: "detached" });
-  await page.getByRole("link", { name: "YouTube" }).waitFor({ state: "detached" });
+  await page
+    .getByRole("link", { name: "YouTube" })
+    .waitFor({ state: "detached" });
   await page
     .getByRole("link", { name: "Reddit Digest" })
     .waitFor({ state: "detached" });
@@ -357,17 +363,20 @@ try {
   await page.getByRole("button", { name: "Add Widget" }).click();
   await page.getByRole("heading", { name: "Add Widget" }).waitFor();
   assert(
-    (await page.getByText(
-      "Recent videos and live streams from your subscribed channels.",
-      { exact: true },
-    ).count()) === 0,
+    (await page
+      .getByText(
+        "Recent videos and live streams from your subscribed channels.",
+        { exact: true },
+      )
+      .count()) === 0,
     "Add Widget still lists YouTube while disabled",
   );
   assert(
-    (await page.getByText(
-      "Top posts from your subreddits, with per-instance filters.",
-      { exact: true },
-    ).count()) === 0,
+    (await page
+      .getByText("Top posts from your subreddits, with per-instance filters.", {
+        exact: true,
+      })
+      .count()) === 0,
     "Add Widget still lists Reddit Digest while disabled",
   );
   await page
@@ -385,9 +394,7 @@ try {
     `Disabled feature widgets are still position targets: ${positionTargets.join(", ")}`,
   );
   assert(
-    positionTargets.includes(
-      `After "${weather.label ?? "Weather"}"`,
-    ),
+    positionTargets.includes(`After "${weather.label ?? "Weather"}"`),
     "An enabled feature widget is missing from the position targets",
   );
   await page.keyboard.press("Escape");
@@ -414,9 +421,7 @@ try {
       JSON.stringify(scenario),
     );
   });
-  await page.goto(
-    `http://127.0.0.1:${address.port}/settings?tab=youtube`,
-  );
+  await page.goto(`http://127.0.0.1:${address.port}/settings?tab=youtube`);
   const featuresTab = page.getByRole("tab", { name: "Features" });
   await featuresTab.waitFor();
   await page.waitForFunction(
@@ -435,9 +440,7 @@ try {
       JSON.stringify({ unseenFeatureIds: ["youtube"] }),
     );
   });
-  await page.goto(
-    `http://127.0.0.1:${address.port}/settings?tab=features`,
-  );
+  await page.goto(`http://127.0.0.1:${address.port}/settings?tab=features`);
   await page.getByRole("tab", { name: "Features" }).waitFor();
   await page.waitForFunction(
     () =>
@@ -466,9 +469,11 @@ try {
     "Unseen YouTube should show a New badge",
   );
   assert(
-    (await youtubeRow.getByText("Needs setup", { exact: true }).count()) === 1 &&
-      (await savedPostsRow.getByText("Needs setup", { exact: true }).count()) ===
-        1,
+    (await youtubeRow.getByText("Needs setup", { exact: true }).count()) ===
+      1 &&
+      (await savedPostsRow
+        .getByText("Needs setup", { exact: true })
+        .count()) === 1,
     "Enabled YouTube and Saved Posts should show Needs setup",
   );
   assert(
@@ -516,13 +521,15 @@ try {
   await savedPostsRow.getByText("Needs setup", { exact: true }).waitFor();
 
   assert(
-    (await page.evaluate(() =>
-      window.__rendererBrowserCalls.filter(
-        (call) =>
-          call.kind === "invoke" &&
-          call.channel === "settings:markFeaturesSeen",
-      ),
-    )).length === 0,
+    (
+      await page.evaluate(() =>
+        window.__rendererBrowserCalls.filter(
+          (call) =>
+            call.kind === "invoke" &&
+            call.channel === "settings:markFeaturesSeen",
+        ),
+      )
+    ).length === 0,
     "Features must not mark IDs as seen before leaving the tab",
   );
   await page.getByRole("tab", { name: "General" }).click();
@@ -537,8 +544,7 @@ try {
   const seenCalls = await page.evaluate(() =>
     window.__rendererBrowserCalls.filter(
       (call) =>
-        call.kind === "invoke" &&
-        call.channel === "settings:markFeaturesSeen",
+        call.kind === "invoke" && call.channel === "settings:markFeaturesSeen",
     ),
   );
   assert(
@@ -546,9 +552,7 @@ try {
     "Leaving Features should mark only the displayed New features as seen",
   );
 
-  await page.goto(
-    `http://127.0.0.1:${address.port}/settings?tab=app-behavior`,
-  );
+  await page.goto(`http://127.0.0.1:${address.port}/settings?tab=app-behavior`);
   await page.waitForFunction(
     () =>
       document.querySelector('[role="tab"][aria-selected="true"]')
@@ -556,15 +560,15 @@ try {
   );
   await page.getByText("Developer Test Data", { exact: true }).waitFor();
 
-  await page.goto(
-    `http://127.0.0.1:${address.port}/settings?tab=features`,
-  );
+  await page.goto(`http://127.0.0.1:${address.port}/settings?tab=features`);
   await page.getByRole("tab", { name: "Features" }).waitFor();
   await page
     .locator('[data-feature-id="sports"]')
     .getByRole("switch", { name: "Enable Sports" })
     .click();
-  await page.getByRole("tab", { name: "Sports" }).waitFor({ state: "detached" });
+  await page
+    .getByRole("tab", { name: "Sports" })
+    .waitFor({ state: "detached" });
   await page.getByRole("link", { name: "Sports", exact: true }).waitFor({
     state: "detached",
   });

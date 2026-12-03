@@ -10,7 +10,12 @@ import { processNtfyMessage } from "./ntfy-message.mjs";
 import { createNtfyDedupeTracker } from "./dedupe";
 import { isDevTestDataActive } from "../../dev-test-data";
 import { fetchBoundedText, parseHttpUrl } from "../../security/network";
-import { abortableDelay, raceWithAbort, throwIfAborted, type SyncContext } from "../../sync/registry";
+import {
+  abortableDelay,
+  raceWithAbort,
+  throwIfAborted,
+  type SyncContext,
+} from "../../sync/registry";
 
 export { processNtfyMessage };
 
@@ -73,7 +78,11 @@ export async function pollNtfy(
   db: Database.Database,
   trigger: "automatic" | "manual" = "manual",
   context?: SyncContext,
-): Promise<{ postsIngested: number; messagesReceived: number; linkOnlyCount: number }> {
+): Promise<{
+  postsIngested: number;
+  messagesReceived: number;
+  linkOnlyCount: number;
+}> {
   const isPaused = () => trigger === "automatic" && isDevTestDataActive(db);
   if (isPaused()) {
     return { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 };
@@ -187,15 +196,20 @@ export async function pollNtfy(
     "reddit",
     () => !isPaused(),
   );
-  const backfilledCount = isPaused() ? 0 : dedupeTracker.backfillExistingSavedPosts();
+  const backfilledCount = isPaused()
+    ? 0
+    : dedupeTracker.backfillExistingSavedPosts();
   if (backfilledCount > 0) {
     console.log(
       `[ntfy] Backfilled ${backfilledCount} existing saved-post URLs into dedupe tracker`,
     );
   }
 
-
-  const pendingUrls: Array<{ url: string; note: string | null; retryCursor: string | null }> = [];
+  const pendingUrls: Array<{
+    url: string;
+    note: string | null;
+    retryCursor: string | null;
+  }> = [];
 
   for (const line of lines) {
     let msg: NtfyMessage;
@@ -248,7 +262,10 @@ export async function pollNtfy(
         try {
           console.log(`[ntfy] Fetching metadata for: ${url}`);
           const post = context
-            ? await raceWithAbort(fetchMetadataForUrl(url, note), context.signal)
+            ? await raceWithAbort(
+                fetchMetadataForUrl(url, note),
+                context.signal,
+              )
             : await fetchMetadataForUrl(url, note);
           console.log(
             `[ntfy] Fetched post: id=${post.postId}, source=${post.source}, title="${post.title}"`,
@@ -276,7 +293,8 @@ export async function pollNtfy(
           // this URL so a failed link can be retried on the next ntfy poll.
           dedupeTracker.removeUrls([url]);
           if (retryCursor === undefined) retryCursor = itemRetryCursor;
-          const message = error instanceof Error ? error.message : String(error);
+          const message =
+            error instanceof Error ? error.message : String(error);
           failedEntries.push({ url, error: message });
           console.warn(`[ntfy] Failed to fetch metadata for ${url}:`, error);
           context?.unitDone(false);
@@ -296,9 +314,10 @@ export async function pollNtfy(
     if (!context?.signal.aborted) throw error;
     const dropped = pendingUrls.slice(nextPendingIndex);
     dedupeTracker.removeUrls(dropped.map(({ url }) => url));
-    const cancellationCursor = retryCursor !== undefined
-      ? retryCursor
-      : dropped[0]?.retryCursor ?? null;
+    const cancellationCursor =
+      retryCursor !== undefined
+        ? retryCursor
+        : (dropped[0]?.retryCursor ?? null);
     if (cancellationCursor) {
       writeSyncSettings({ ntfy_last_message_id: cancellationCursor });
     }

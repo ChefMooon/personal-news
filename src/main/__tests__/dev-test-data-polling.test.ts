@@ -511,7 +511,9 @@ describe("automatic polling with development fixtures", () => {
     ).toHaveBeenCalledTimes(4);
     expect(
       database
-        .prepare("SELECT fetched_at FROM sports_cache_meta WHERE sport = 'Basketball'")
+        .prepare(
+          "SELECT fetched_at FROM sports_cache_meta WHERE sport = 'Basketball'",
+        )
         .get(),
     ).toEqual({ fetched_at: Math.floor(Date.now() / 1000) });
   });
@@ -764,7 +766,12 @@ describe("automatic polling with development fixtures", () => {
     const userScriptPath = join(scriptFixturesDir, "user.py");
     writeFileSync(userScriptPath, "print('user script')\n", "utf8");
     setSetting("script_home_dir", scriptFixturesDir);
-    const bundledScriptPath = join(process.cwd(), "resources", "scripts", "reddit_digest.py");
+    const bundledScriptPath = join(
+      process.cwd(),
+      "resources",
+      "scripts",
+      "reddit_digest.py",
+    );
     const insertScript = database.prepare(
       `INSERT INTO scripts (id, name, file_path, interpreter, enabled, created_at)
        VALUES (?, ?, ?, ?, 1, ?)`,

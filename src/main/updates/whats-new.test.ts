@@ -76,11 +76,18 @@ import {
 } from "./whats-new";
 
 function allItems(payload: ReturnType<typeof getPendingWhatsNew>): string[] {
-  return payload?.notes.sections.flatMap((section) =>
-    section.blocks.flatMap((block) => block.type === "list"
-      ? block.items.flatMap((item) => [inlineToText(item.inline), ...item.children.map((child) => inlineToText(child.inline))])
-      : []),
-  ) ?? [];
+  return (
+    payload?.notes.sections.flatMap((section) =>
+      section.blocks.flatMap((block) =>
+        block.type === "list"
+          ? block.items.flatMap((item) => [
+              inlineToText(item.inline),
+              ...item.children.map((child) => inlineToText(child.inline)),
+            ])
+          : [],
+      ),
+    ) ?? []
+  );
 }
 
 beforeEach(() => {
@@ -90,7 +97,9 @@ beforeEach(() => {
   state.store.clear();
   state.getSetting.mockReset();
   state.setSetting.mockReset();
-  state.getSetting.mockImplementation((key: string) => state.store.get(key) ?? null);
+  state.getSetting.mockImplementation(
+    (key: string) => state.store.get(key) ?? null,
+  );
   state.setSetting.mockImplementation((key: string, value: string) => {
     state.store.set(key, value);
   });
@@ -99,13 +108,55 @@ beforeEach(() => {
 
 describe("resolveWhatsNewMode", () => {
   it("covers all combinations", () => {
-    expect(resolveWhatsNewMode({ isPackaged: true, harness: false, previewEnv: undefined })).toBe("normal");
-    expect(resolveWhatsNewMode({ isPackaged: true, harness: false, previewEnv: "1" })).toBe("normal");
-    expect(resolveWhatsNewMode({ isPackaged: false, harness: true, previewEnv: undefined })).toBe("normal");
-    expect(resolveWhatsNewMode({ isPackaged: false, harness: true, previewEnv: "1" })).toBe("normal");
-    expect(resolveWhatsNewMode({ isPackaged: false, harness: false, previewEnv: "1" })).toBe("preview");
-    expect(resolveWhatsNewMode({ isPackaged: false, harness: false, previewEnv: "0" })).toBe("off");
-    expect(resolveWhatsNewMode({ isPackaged: false, harness: false, previewEnv: undefined })).toBe("off");
+    expect(
+      resolveWhatsNewMode({
+        isPackaged: true,
+        harness: false,
+        previewEnv: undefined,
+      }),
+    ).toBe("normal");
+    expect(
+      resolveWhatsNewMode({
+        isPackaged: true,
+        harness: false,
+        previewEnv: "1",
+      }),
+    ).toBe("normal");
+    expect(
+      resolveWhatsNewMode({
+        isPackaged: false,
+        harness: true,
+        previewEnv: undefined,
+      }),
+    ).toBe("normal");
+    expect(
+      resolveWhatsNewMode({
+        isPackaged: false,
+        harness: true,
+        previewEnv: "1",
+      }),
+    ).toBe("normal");
+    expect(
+      resolveWhatsNewMode({
+        isPackaged: false,
+        harness: false,
+        previewEnv: "1",
+      }),
+    ).toBe("preview");
+    expect(
+      resolveWhatsNewMode({
+        isPackaged: false,
+        harness: false,
+        previewEnv: "0",
+      }),
+    ).toBe("off");
+    expect(
+      resolveWhatsNewMode({
+        isPackaged: false,
+        harness: false,
+        previewEnv: undefined,
+      }),
+    ).toBe("off");
   });
 });
 
@@ -118,7 +169,10 @@ describe("getPendingWhatsNew (normal mode)", () => {
   it("seeds an existing profile that has no last-seen value", () => {
     state.store.set("app_theme", "dark");
     expect(getPendingWhatsNew()).toBeNull();
-    expect(state.setSetting).toHaveBeenCalledWith(WHATS_NEW_LAST_SEEN_KEY, "2.0.0");
+    expect(state.setSetting).toHaveBeenCalledWith(
+      WHATS_NEW_LAST_SEEN_KEY,
+      "2.0.0",
+    );
   });
 
   it("returns null without writing for the same version", () => {
@@ -230,7 +284,24 @@ describe("getCurrentReleaseNotes", () => {
 
     expect(getCurrentReleaseNotes()).toEqual({
       version: "2.0.0",
-      notes: { sections: [{ heading: "Added", blocks: [{ type: "list", items: [{ inline: [{ type: "text", value: "Two point oh feature" }], children: [] }] }] }] },
+      notes: {
+        sections: [
+          {
+            heading: "Added",
+            blocks: [
+              {
+                type: "list",
+                items: [
+                  {
+                    inline: [{ type: "text", value: "Two point oh feature" }],
+                    children: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
     });
   });
 
@@ -254,23 +325,33 @@ describe("getCurrentReleaseNotes", () => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(getCurrentReleaseNotes()).toBeNull();
     expect(warning).toHaveBeenCalledWith(
-      expect.stringContaining('CHANGELOG.md:15: the entry for [2.2.0] is still marked "Unreleased"'),
+      expect.stringContaining(
+        'CHANGELOG.md:15: the entry for [2.2.0] is still marked "Unreleased"',
+      ),
     );
   });
 
   it("preserves link and code nodes in bundled notes", () => {
     state.version = "2.3.0";
-    expect(getCurrentReleaseNotes()?.notes.sections[0].blocks).toEqual([{
-      type: "list",
-      items: [{
-        inline: [
-          { type: "link", href: "https://example.com", children: [{ type: "text", value: "Link" }] },
-          { type: "text", value: " with " },
-          { type: "code", value: "code" },
+    expect(getCurrentReleaseNotes()?.notes.sections[0].blocks).toEqual([
+      {
+        type: "list",
+        items: [
+          {
+            inline: [
+              {
+                type: "link",
+                href: "https://example.com",
+                children: [{ type: "text", value: "Link" }],
+              },
+              { type: "text", value: " with " },
+              { type: "code", value: "code" },
+            ],
+            children: [],
+          },
         ],
-        children: [],
-      }],
-    }]);
+      },
+    ]);
   });
 
   it("does not read or write settings", () => {

@@ -43,7 +43,10 @@ describe("UpdateToast", () => {
 
   it("logs rejected actions and clears the pending state", async () => {
     const error = new Error("Install failed");
-    const action = { label: "Install and restart", onClick: vi.fn().mockRejectedValue(error) };
+    const action = {
+      label: "Install and restart",
+      onClick: vi.fn().mockRejectedValue(error),
+    };
     const setPending = vi.fn();
     vi.mocked(useState).mockReturnValueOnce([false, setPending]);
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -55,13 +58,18 @@ describe("UpdateToast", () => {
     });
 
     const actionButton = getElements(tree).find(
-      (element) => element.props.disabled === false && typeof element.props.onClick === "function",
+      (element) =>
+        element.props.disabled === false &&
+        typeof element.props.onClick === "function",
     );
     expect(actionButton).toBeDefined();
     await actionButton?.props.onClick();
 
     expect(action.onClick).toHaveBeenCalledOnce();
-    expect(errorLog).toHaveBeenCalledWith("Failed to run update toast action:", error);
+    expect(errorLog).toHaveBeenCalledWith(
+      "Failed to run update toast action:",
+      error,
+    );
     expect(setPending.mock.calls).toEqual([[true], [false]]);
     errorLog.mockRestore();
   });
@@ -120,13 +128,19 @@ describe("UpdateToast", () => {
 
     expect(markup).toContain(`data-update-toast="${kind}"`);
     expect(markup).toContain('aria-label="Close notification"');
-    expect(markup).toContain(kind === "error" ? "Update error" : "Update is ready.");
+    expect(markup).toContain(
+      kind === "error" ? "Update error" : "Update is ready.",
+    );
     expect(markup).not.toMatch(/(?:green|emerald)/i);
   });
 
   it("renders the what's-new link and install action only when provided", () => {
     const withoutActions = renderToStaticMarkup(
-      <UpdateToast id="toast-id" kind="available" title="Update is available." />,
+      <UpdateToast
+        id="toast-id"
+        kind="available"
+        title="Update is available."
+      />,
     );
     expect(withoutActions).not.toContain("See what's new");
     expect(withoutActions).not.toContain("Install and restart");

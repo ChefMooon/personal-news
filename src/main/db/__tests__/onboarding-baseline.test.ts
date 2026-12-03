@@ -69,7 +69,9 @@ describe("onboarding database baseline", () => {
 
   it("treats a settings table without a schema version as existing", () => {
     const database = new Database(":memory:");
-    database.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    database.exec(
+      "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    );
     try {
       expect(isFreshDatabase(database)).toBe(false);
     } finally {
@@ -105,21 +107,24 @@ describe("onboarding database baseline", () => {
     }
   });
 
-  it.each(["false", "true"])("never overwrites an existing %s marker", (value) => {
-    const database = createDatabaseWithMigrations();
-    try {
-      database
-        .prepare("INSERT INTO settings (key, value) VALUES (?, ?)")
-        .run(ONBOARDING_COMPLETED_KEY, value);
+  it.each(["false", "true"])(
+    "never overwrites an existing %s marker",
+    (value) => {
+      const database = createDatabaseWithMigrations();
+      try {
+        database
+          .prepare("INSERT INTO settings (key, value) VALUES (?, ?)")
+          .run(ONBOARDING_COMPLETED_KEY, value);
 
-      recordOnboardingBaseline(database, value !== "true");
+        recordOnboardingBaseline(database, value !== "true");
 
-      expect(readSetting(database, ONBOARDING_COMPLETED_KEY)).toBe(value);
-      expect(readSetting(database, FEATURES_SEEN_KEY)).toBeNull();
-    } finally {
-      database.close();
-    }
-  });
+        expect(readSetting(database, ONBOARDING_COMPLETED_KEY)).toBe(value);
+        expect(readSetting(database, FEATURES_SEEN_KEY)).toBeNull();
+      } finally {
+        database.close();
+      }
+    },
+  );
 
   it("keeps an incomplete marker when a fresh profile is reopened mid-wizard", () => {
     const database = createDatabaseWithMigrations();

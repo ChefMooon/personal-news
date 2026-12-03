@@ -339,10 +339,7 @@ export function getVisibleWidgetLayout(
   const visibleGeometry = visibleOrder
     .map((id) => originalGeometry[id])
     .filter((geometry): geometry is WidgetGeometry => geometry != null);
-  const hiddenOnlyBands = getHiddenOnlyBands(
-    hiddenGeometry,
-    visibleGeometry,
-  );
+  const hiddenOnlyBands = getHiddenOnlyBands(hiddenGeometry, visibleGeometry);
   const adjustedGeometry = Object.fromEntries(
     visibleOrder.flatMap((id) => {
       const geometry = originalGeometry[id];
@@ -406,9 +403,7 @@ export function applyToVisibleWidgets(
 
   let visibleIndex = 0;
   const widgetOrder = canonical.widget_order.map((id) =>
-    matchingHiddenIds.has(id)
-      ? id
-      : transformed.widget_order[visibleIndex++],
+    matchingHiddenIds.has(id) ? id : transformed.widget_order[visibleIndex++],
   );
   const hiddenInstances = Object.fromEntries(
     Object.entries(canonical.widget_instances).filter(([id]) =>
@@ -443,7 +438,10 @@ export function applyToVisibleWidgets(
     ...transformed,
     widget_order: widgetOrder,
     widget_instances: { ...hiddenInstances, ...transformed.widget_instances },
-    widget_visibility: { ...hiddenVisibility, ...transformed.widget_visibility },
+    widget_visibility: {
+      ...hiddenVisibility,
+      ...transformed.widget_visibility,
+    },
     widget_geometry: { ...hiddenGeometry, ...restoredVisibleGeometry },
   };
 }

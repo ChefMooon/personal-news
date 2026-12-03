@@ -10,7 +10,11 @@ interface RequiredSchemaMigration {
   apply?: (database: Database.Database) => void;
 }
 
-const SPORTS_EVENT_LOCATION_COLUMNS = ["venue_city", "venue_region", "venue_country"];
+const SPORTS_EVENT_LOCATION_COLUMNS = [
+  "venue_city",
+  "venue_region",
+  "venue_country",
+];
 
 const REQUIRED_SCHEMA_MIGRATIONS: RequiredSchemaMigration[] = [
   {
@@ -26,7 +30,9 @@ const REQUIRED_SCHEMA_MIGRATIONS: RequiredSchemaMigration[] = [
   {
     name: "saved-post-metadata-status",
     migrationFile: "011_saved_post_metadata_status.sql",
-    shouldApply: (database) => tableExists(database, "saved_posts") && !columnExists(database, "saved_posts", "metadata_status"),
+    shouldApply: (database) =>
+      tableExists(database, "saved_posts") &&
+      !columnExists(database, "saved_posts", "metadata_status"),
   },
   {
     // Profiles whose schema_version already passed 012 can lack these columns; add only the missing ones.
@@ -34,7 +40,9 @@ const REQUIRED_SCHEMA_MIGRATIONS: RequiredSchemaMigration[] = [
     migrationFile: "012_sports_event_location.sql",
     shouldApply: (database) =>
       tableExists(database, "sports_events") &&
-      SPORTS_EVENT_LOCATION_COLUMNS.some((column) => !columnExists(database, "sports_events", column)),
+      SPORTS_EVENT_LOCATION_COLUMNS.some(
+        (column) => !columnExists(database, "sports_events", column),
+      ),
     apply: (database) => {
       for (const column of SPORTS_EVENT_LOCATION_COLUMNS) {
         if (!columnExists(database, "sports_events", column)) {
@@ -82,7 +90,13 @@ function tableExists(database: Database.Database, tableName: string): boolean {
   return row != null;
 }
 
-function columnExists(database: Database.Database, tableName: string, columnName: string): boolean {
-  const columns = database.prepare(`PRAGMA table_info(${tableName})`).all() as Array<{ name: string }>;
+function columnExists(
+  database: Database.Database,
+  tableName: string,
+  columnName: string,
+): boolean {
+  const columns = database
+    .prepare(`PRAGMA table_info(${tableName})`)
+    .all() as Array<{ name: string }>;
   return columns.some((column) => column.name === columnName);
 }

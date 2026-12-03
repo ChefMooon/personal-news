@@ -1,8 +1,16 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findVersionSection, parseReleaseNotes } from "../../shared/release-notes-markdown.mjs";
-import { compareVersions, decideWhatsNew, parseReleaseNotesHtml, parseUpdaterReleaseNotes } from "./release-notes";
+import {
+  findVersionSection,
+  parseReleaseNotes,
+} from "../../shared/release-notes-markdown.mjs";
+import {
+  compareVersions,
+  decideWhatsNew,
+  parseReleaseNotesHtml,
+  parseUpdaterReleaseNotes,
+} from "./release-notes";
 
 const FEED_1_5_2 = `<h3>Added</h3>
 <ul>
@@ -23,42 +31,140 @@ const canonical = (markdown: string) => parseReleaseNotes(markdown).notes;
 
 describe("parseReleaseNotesHtml", () => {
   it("matches the canonical tree for the real 1.5.2 updater capture", () => {
-    const section = findVersionSection(readFileSync(resolve(process.cwd(), "CHANGELOG.md"), "utf8"), "1.5.2");
-    expect(parseReleaseNotesHtml(FEED_1_5_2)).toEqual(parseReleaseNotes(section.body, { lineOffset: section.bodyStartLine - 1 }).notes);
+    const section = findVersionSection(
+      readFileSync(resolve(process.cwd(), "CHANGELOG.md"), "utf8"),
+      "1.5.2",
+    );
+    expect(parseReleaseNotesHtml(FEED_1_5_2)).toEqual(
+      parseReleaseNotes(section.body, { lineOffset: section.bodyStartLine - 1 })
+        .notes,
+    );
   });
 
   it.each([
     ["paragraph", "<p>Overview</p>", "paragraph"],
-    ["inline formatting", "<h3>Added</h3><ul><li><code>x</code> <strong>b</strong> <em>i</em></li></ul>", "### Added\n\n- `x` **b** *i*"],
-    ["spaces around inline formatting", "<h3>Added</h3><ul><li>Hello <strong>bold</strong> world</li></ul>", "### Added\n\n- Hello **bold** world"],
-    ["spaces between inline elements", "<h3>Added</h3><ul><li><em>one</em> <strong>two</strong></li></ul>", "### Added\n\n- *one* **two**"],
-    ["italic inside bold", "<h3>Added</h3><ul><li><strong>a <em>b</em> c</strong></li></ul>", "### Added\n\n- **a *b* c**"],
-    ["code inside bold", "<h3>Added</h3><ul><li><strong>a <code>b</code></strong></li></ul>", "### Added\n\n- **a `b`**"],
-    ["link", '<h3>Added</h3><ul><li><a href="https://example.com/x" rel="nofollow">t</a></li></ul>', "### Added\n\n- [t](https://example.com/x)"],
-    ["code link label", '<h3>Added</h3><ul><li><a href="https://example.com/x"><code>t</code></a></li></ul>', "### Added\n\n- [`t`](https://example.com/x)"],
-    ["nested list", "<h3>Added</h3><ul><li>Parent<ul><li>Child</li></ul></li></ul>", "### Added\n\n- Parent\n  - Child"],
-    ["loose list", "<h3>Added</h3><ul><li><p>x</p></li></ul>", "### Added\n\n- x"],
-    ["entities", "<h3>Added</h3><ul><li>&amp;lt; &amp; &#39;x&#39; &#x27;y&#x27;</li></ul>", "### Added\n\n- &lt; & 'x' 'y'"],
+    [
+      "inline formatting",
+      "<h3>Added</h3><ul><li><code>x</code> <strong>b</strong> <em>i</em></li></ul>",
+      "### Added\n\n- `x` **b** *i*",
+    ],
+    [
+      "spaces around inline formatting",
+      "<h3>Added</h3><ul><li>Hello <strong>bold</strong> world</li></ul>",
+      "### Added\n\n- Hello **bold** world",
+    ],
+    [
+      "spaces between inline elements",
+      "<h3>Added</h3><ul><li><em>one</em> <strong>two</strong></li></ul>",
+      "### Added\n\n- *one* **two**",
+    ],
+    [
+      "italic inside bold",
+      "<h3>Added</h3><ul><li><strong>a <em>b</em> c</strong></li></ul>",
+      "### Added\n\n- **a *b* c**",
+    ],
+    [
+      "code inside bold",
+      "<h3>Added</h3><ul><li><strong>a <code>b</code></strong></li></ul>",
+      "### Added\n\n- **a `b`**",
+    ],
+    [
+      "link",
+      '<h3>Added</h3><ul><li><a href="https://example.com/x" rel="nofollow">t</a></li></ul>',
+      "### Added\n\n- [t](https://example.com/x)",
+    ],
+    [
+      "code link label",
+      '<h3>Added</h3><ul><li><a href="https://example.com/x"><code>t</code></a></li></ul>',
+      "### Added\n\n- [`t`](https://example.com/x)",
+    ],
+    [
+      "nested list",
+      "<h3>Added</h3><ul><li>Parent<ul><li>Child</li></ul></li></ul>",
+      "### Added\n\n- Parent\n  - Child",
+    ],
+    [
+      "loose list",
+      "<h3>Added</h3><ul><li><p>x</p></li></ul>",
+      "### Added\n\n- x",
+    ],
+    [
+      "entities",
+      "<h3>Added</h3><ul><li>&amp;lt; &amp; &#39;x&#39; &#x27;y&#x27;</li></ul>",
+      "### Added\n\n- &lt; & 'x' 'y'",
+    ],
   ])("parses %s to the canonical tree", (_name, html, markdown) => {
-    const notes = markdown === "paragraph"
-      ? { sections: [{ heading: null, blocks: [{ type: "paragraph", inline: [{ type: "text", value: "Overview" }] }] }] }
-      : canonical(markdown);
+    const notes =
+      markdown === "paragraph"
+        ? {
+            sections: [
+              {
+                heading: null,
+                blocks: [
+                  {
+                    type: "paragraph",
+                    inline: [{ type: "text", value: "Overview" }],
+                  },
+                ],
+              },
+            ],
+          }
+        : canonical(markdown);
     const expected = notes;
     expect(parseReleaseNotesHtml(html)).toEqual(expected);
   });
 
   it("preserves safe link and code nodes and ignores unrelated attributes", () => {
-    expect(parseReleaseNotesHtml('<ul><li onclick="bad()"><a href="https://example.com"><code>x</code></a></li></ul>')).toEqual({
-      sections: [{ heading: null, blocks: [{ type: "list", items: [{ inline: [{ type: "link", href: "https://example.com", children: [{ type: "code", value: "x" }] }], children: [] }] }] }],
+    expect(
+      parseReleaseNotesHtml(
+        '<ul><li onclick="bad()"><a href="https://example.com"><code>x</code></a></li></ul>',
+      ),
+    ).toEqual({
+      sections: [
+        {
+          heading: null,
+          blocks: [
+            {
+              type: "list",
+              items: [
+                {
+                  inline: [
+                    {
+                      type: "link",
+                      href: "https://example.com",
+                      children: [{ type: "code", value: "x" }],
+                    },
+                  ],
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
     });
   });
 
   it.each([
-    "<script>x</script>", "<img>", "<table></table>", "<ol></ol>", "<blockquote>x</blockquote>", "<pre>x</pre>",
-    "<h2>x</h2>", "<h4>x</h4>", "<br>", "<b>x</b>", "<custom-x>x</custom-x>", "<!-- junk -->", "stray <",
-    '<ul><li><a href="http://example.com">x</a></li></ul>', '<ul><li><a href="javascript:alert(1)">x</a></li></ul>',
-    '<ul><li><a href="data:text/plain,x">x</a></li></ul>', '<ul><li><a href="mailto:a@b">x</a></li></ul>',
-    '<ul><li><a>x</a></li></ul>', '<ul><li><a href="https://user:pass@example.com">x</a></li></ul>',
+    "<script>x</script>",
+    "<img>",
+    "<table></table>",
+    "<ol></ol>",
+    "<blockquote>x</blockquote>",
+    "<pre>x</pre>",
+    "<h2>x</h2>",
+    "<h4>x</h4>",
+    "<br>",
+    "<b>x</b>",
+    "<custom-x>x</custom-x>",
+    "<!-- junk -->",
+    "stray <",
+    '<ul><li><a href="http://example.com">x</a></li></ul>',
+    '<ul><li><a href="javascript:alert(1)">x</a></li></ul>',
+    '<ul><li><a href="data:text/plain,x">x</a></li></ul>',
+    '<ul><li><a href="mailto:a@b">x</a></li></ul>',
+    "<ul><li><a>x</a></li></ul>",
+    '<ul><li><a href="https://user:pass@example.com">x</a></li></ul>',
     '<ul><li><a href="https://example.com/?x=&quot;y">x</a></li></ul>',
     '<ul><li><a href="https://example.com/?x=&#32;y">x</a></li></ul>',
     '<ul><li><a href="https://example.com/?x=&lt;y">x</a></li></ul>',
@@ -72,15 +178,20 @@ describe("parseReleaseNotesHtml", () => {
     "<h3>Only heading</h3>",
     "<h3>A</h3><h3>B</h3><ul><li>x</li></ul>",
     "<ul><li>Parent<ul></ul><ul><li>Child</li></ul></li></ul>",
-    "<ul><li><ul><li><ul><li>x</li></ul></li></ul></li></ul>", "<ul><li>x\u0000</li></ul>", "<ul><li>x\u202e</li></ul>",
-    "No content.", "",
+    "<ul><li><ul><li><ul><li>x</li></ul></li></ul></li></ul>",
+    "<ul><li>x\u0000</li></ul>",
+    "<ul><li>x\u202e</li></ul>",
+    "No content.",
+    "",
   ])("rejects unsupported or unsafe HTML: %s", (html) => {
     expect(() => parseReleaseNotesHtml(html)).not.toThrow();
     expect(parseReleaseNotesHtml(html)).toBeNull();
   });
 
   it("enforces bullet, text and input limits and rejects hostile inputs quickly", () => {
-    expect(parseReleaseNotesHtml(`<ul>${"<li>x</li>".repeat(61)}</ul>`)).toBeNull();
+    expect(
+      parseReleaseNotesHtml(`<ul>${"<li>x</li>".repeat(61)}</ul>`),
+    ).toBeNull();
     expect(parseReleaseNotesHtml(`<p>${"x".repeat(8001)}</p>`)).toBeNull();
     expect(parseReleaseNotesHtml("x".repeat(100_001))).toBeNull();
     expect(parseReleaseNotesHtml(`<p>${"x".repeat(100_001)}</p>`)).toBeNull();
@@ -95,16 +206,35 @@ describe("parseReleaseNotesHtml", () => {
 describe("parseUpdaterReleaseNotes", () => {
   it("concatenates array entries and accepts only valid markdown", () => {
     const html = "<h3>A</h3><ul><li>x</li></ul>";
-    expect(parseUpdaterReleaseNotes([{ note: html }, { note: html }])?.sections).toHaveLength(2);
-    expect(parseUpdaterReleaseNotes("### Fixed\n\n- thing")).toEqual(canonical("### Fixed\n\n- thing"));
+    expect(
+      parseUpdaterReleaseNotes([{ note: html }, { note: html }])?.sections,
+    ).toHaveLength(2);
+    expect(parseUpdaterReleaseNotes("### Fixed\n\n- thing")).toEqual(
+      canonical("### Fixed\n\n- thing"),
+    );
     expect(parseUpdaterReleaseNotes("### Fixed\n\n- raw <b>")).toBeNull();
     expect(parseUpdaterReleaseNotes(42)).toBeNull();
     expect(parseUpdaterReleaseNotes(null)).toBeNull();
     expect(parseUpdaterReleaseNotes([{ note: html }, { note: 7 }])).toBeNull();
     expect(parseUpdaterReleaseNotes([{ note: html }, {}])).toBeNull();
-    expect(parseUpdaterReleaseNotes([{ note: html }, { note: "<ul><li><a>bad</a></li></ul>" }])).toBeNull();
-    expect(parseUpdaterReleaseNotes([{ note: "<ul>" + "<li>x</li>".repeat(31) + "</ul>" }, { note: "<ul>" + "<li>x</li>".repeat(30) + "</ul>" }])).toBeNull();
-    expect(parseUpdaterReleaseNotes([{ note: `<p>${"x".repeat(4000)}</p>` }, { note: `<p>${"y".repeat(4001)}</p>` }])).toBeNull();
+    expect(
+      parseUpdaterReleaseNotes([
+        { note: html },
+        { note: "<ul><li><a>bad</a></li></ul>" },
+      ]),
+    ).toBeNull();
+    expect(
+      parseUpdaterReleaseNotes([
+        { note: "<ul>" + "<li>x</li>".repeat(31) + "</ul>" },
+        { note: "<ul>" + "<li>x</li>".repeat(30) + "</ul>" },
+      ]),
+    ).toBeNull();
+    expect(
+      parseUpdaterReleaseNotes([
+        { note: `<p>${"x".repeat(4000)}</p>` },
+        { note: `<p>${"y".repeat(4001)}</p>` },
+      ]),
+    ).toBeNull();
   });
 });
 describe("compareVersions", () => {

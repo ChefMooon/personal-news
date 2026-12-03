@@ -1,5 +1,8 @@
 import React from "react";
-import { FEATURE_MANIFEST, isSelectedByDefault } from "../../../../shared/feature-manifest";
+import {
+  FEATURE_MANIFEST,
+  isSelectedByDefault,
+} from "../../../../shared/feature-manifest";
 import type { FeatureId } from "../../../../shared/feature-manifest";
 import { Badge } from "../ui/badge";
 import { Switch } from "../ui/switch";
@@ -18,7 +21,8 @@ export function PickFeaturesStep({
       <div>
         <h2 className="text-base font-semibold">Choose your features</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pick what you want to use. You can change this any time in Settings → Features.
+          Pick what you want to use. You can change this any time in Settings →
+          Features.
         </p>
       </div>
       <div className="space-y-2">
@@ -33,12 +37,16 @@ export function PickFeaturesStep({
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-medium">{feature.displayName}</h3>
+                    <h3 className="text-sm font-medium">
+                      {feature.displayName}
+                    </h3>
                     {feature.needsSetup && feature.setupHint ? (
                       <Badge variant="outline">Needs setup</Badge>
                     ) : null}
                   </div>
-                  <p className="text-xs text-muted-foreground">{feature.blurb}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {feature.blurb}
+                  </p>
                   {feature.needsSetup && feature.setupHint ? (
                     <p className="text-xs text-muted-foreground">
                       {feature.setupHint}

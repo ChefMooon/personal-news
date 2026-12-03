@@ -69,10 +69,9 @@ describe("getFeatureReadiness", () => {
 
 describe("parseRedditSubreddits", () => {
   it("parses non-empty subreddit names from a JSON array", () => {
-    expect(parseRedditSubreddits('["news", " technology ", "", 2, null]')).toEqual([
-      "news",
-      " technology ",
-    ]);
+    expect(
+      parseRedditSubreddits('["news", " technology ", "", 2, null]'),
+    ).toEqual(["news", " technology "]);
   });
 
   it("returns an empty list for invalid or non-array settings", () => {

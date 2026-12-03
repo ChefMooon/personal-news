@@ -48,7 +48,9 @@ export function WeatherSettingsTab(): React.ReactElement {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<WeatherSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const { status: refreshStatus, onSyncClick } = useWeatherRefresh(null, { cooldown: false });
+  const { status: refreshStatus, onSyncClick } = useWeatherRefresh(null, {
+    cooldown: false,
+  });
   const previousRefreshStatus = useRef(refreshStatus);
   const [saving, setSaving] = useState(false);
   const [intervalValue, setIntervalValue] = useState("30");

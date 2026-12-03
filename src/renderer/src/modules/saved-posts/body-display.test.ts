@@ -18,7 +18,11 @@ describe("tokenizeSavedPostBody", () => {
   });
 
   it("leaves invalid schemes and malformed URL tokens as text", () => {
-    expect(tokenizeSavedPostBody("ftp://example.com javascript:alert(1) http:// bad://host http:foo")).toEqual([
+    expect(
+      tokenizeSavedPostBody(
+        "ftp://example.com javascript:alert(1) http:// bad://host http:foo",
+      ),
+    ).toEqual([
       { type: "text", value: "ftp://example.com" },
       { type: "text", value: " " },
       { type: "text", value: "javascript:alert(1)" },
@@ -32,7 +36,11 @@ describe("tokenizeSavedPostBody", () => {
   });
 
   it("recognizes uppercase HTTP schemes and keeps wrapped URL punctuation as text", () => {
-    expect(tokenizeSavedPostBody('(HTTP://example.com/path) "https://example.org/path"')).toEqual([
+    expect(
+      tokenizeSavedPostBody(
+        '(HTTP://example.com/path) "https://example.org/path"',
+      ),
+    ).toEqual([
       { type: "text", value: "(" },
       { type: "url", value: "HTTP://example.com/path" },
       { type: "text", value: ")" },
@@ -44,7 +52,8 @@ describe("tokenizeSavedPostBody", () => {
   });
 
   it("marks photo tokens as display-only hidden and does not mutate input", () => {
-    const source = "before pic.twitter.com/abc https://pic.twitter.com/def, after";
+    const source =
+      "before pic.twitter.com/abc https://pic.twitter.com/def, after";
     const original = source;
     expect(tokenizeSavedPostBody(source)).toEqual([
       { type: "text", value: "before" },

@@ -3,11 +3,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const send = vi.fn();
 const { isHarness } = vi.hoisted(() => ({ isHarness: vi.fn(() => true) }));
-vi.mock("electron", () => ({ BrowserWindow: { getAllWindows: () => [{ webContents: { send } }] } }));
+vi.mock("electron", () => ({
+  BrowserWindow: { getAllWindows: () => [{ webContents: { send } }] },
+}));
 vi.mock("../../../harness-mode", () => ({ isElectronHarnessRun: isHarness }));
 vi.mock("../../../dev-test-data", () => ({ isDevTestDataActive: () => false }));
-vi.mock("../../../settings/store", () => ({ getSetting: (): null => null, setSetting: vi.fn() }));
-vi.mock("../../../features/feature-state", () => ({ isFeatureEnabled: () => true }));
+vi.mock("../../../settings/store", () => ({
+  getSetting: (): null => null,
+  setSetting: vi.fn(),
+}));
+vi.mock("../../../features/feature-state", () => ({
+  isFeatureEnabled: () => true,
+}));
 vi.mock("../api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api")>()),
   fetchLeagueEventsForDateWithFallback: vi.fn(),
@@ -17,8 +24,17 @@ vi.mock("../api", async (importOriginal) => ({
 
 import { IPC } from "../../../../shared/ipc-types";
 import { syncRegistry } from "../../../sync/registry";
-import { fetchLeagueEventsForDateWithFallback, fetchLeaguesForSport, fetchTeamBadgesForLeague } from "../api";
-import { addSportsLeague, refreshSportsBadges, refreshSportsData, SportsModule } from "..";
+import {
+  fetchLeagueEventsForDateWithFallback,
+  fetchLeaguesForSport,
+  fetchTeamBadgesForLeague,
+} from "../api";
+import {
+  addSportsLeague,
+  refreshSportsBadges,
+  refreshSportsData,
+  SportsModule,
+} from "..";
 
 describe("Sports refresh cancellation", () => {
   let db: Database.Database | undefined;
@@ -44,24 +60,75 @@ describe("Sports refresh cancellation", () => {
     `);
     SportsModule.initialize(db);
     let release!: (events: []) => void;
-    vi.mocked(fetchLeagueEventsForDateWithFallback).mockImplementation(async (_date, leagueId) => {
-      if (leagueId === "L1") return [{ eventId: "new-l1", leagueId: "L1", sport: "Basketball", homeTeamId: null, awayTeamId: null, homeTeam: "One", awayTeam: "Two", homeTeamBadgeUrl: null, awayTeamBadgeUrl: null, homeScore: null, awayScore: null, eventDate: "2026-11-19", eventTime: null, status: "Scheduled", venue: null }];
-      if (leagueId === "L2") return new Promise((resolve) => { release = resolve as (events: []) => void; });
-      return [];
-    });
+    vi.mocked(fetchLeagueEventsForDateWithFallback).mockImplementation(
+      async (_date, leagueId) => {
+        if (leagueId === "L1")
+          return [
+            {
+              eventId: "new-l1",
+              leagueId: "L1",
+              sport: "Basketball",
+              homeTeamId: null,
+              awayTeamId: null,
+              homeTeam: "One",
+              awayTeam: "Two",
+              homeTeamBadgeUrl: null,
+              awayTeamBadgeUrl: null,
+              homeScore: null,
+              awayScore: null,
+              eventDate: "2026-11-19",
+              eventTime: null,
+              status: "Scheduled",
+              venue: null,
+            },
+          ];
+        if (leagueId === "L2")
+          return new Promise((resolve) => {
+            release = resolve as (events: []) => void;
+          });
+        return [];
+      },
+    );
 
     const outcomePromise = refreshSportsData("Basketball", true);
     await vi.waitFor(() => expect(release).toBeDefined());
-    expect(db.prepare("SELECT event_id FROM sports_events WHERE league_id = 'L1'").all()).toEqual([{ event_id: "new-l1" }]);
+    expect(
+      db
+        .prepare("SELECT event_id FROM sports_events WHERE league_id = 'L1'")
+        .all(),
+    ).toEqual([{ event_id: "new-l1" }]);
     expect(syncRegistry.cancel("sports:Basketball")).toBe(true);
     release([]);
     const outcome = await outcomePromise;
 
-    expect(outcome).toMatchObject({ status: "cancelled", progress: { total: 3, completed: 1 } });
-    expect(db.prepare("SELECT event_id FROM sports_events WHERE league_id = 'L2'").all()).toEqual([{ event_id: "old-l2" }]);
-    expect(db.prepare("SELECT count(*) AS count FROM sports_cache_meta WHERE fetch_date != 'badge-sync'").get()).toEqual({ count: 0 });
-    expect(send.mock.calls.filter(([channel, payload]) => channel === IPC.SPORTS_DATA_UPDATED && (payload as { ok?: boolean }).ok)).not.toHaveLength(0);
-    expect(send.mock.calls.filter(([channel]) => channel === IPC.SPORTS_FETCH_WARNING)).toHaveLength(0);
+    expect(outcome).toMatchObject({
+      status: "cancelled",
+      progress: { total: 3, completed: 1 },
+    });
+    expect(
+      db
+        .prepare("SELECT event_id FROM sports_events WHERE league_id = 'L2'")
+        .all(),
+    ).toEqual([{ event_id: "old-l2" }]);
+    expect(
+      db
+        .prepare(
+          "SELECT count(*) AS count FROM sports_cache_meta WHERE fetch_date != 'badge-sync'",
+        )
+        .get(),
+    ).toEqual({ count: 0 });
+    expect(
+      send.mock.calls.filter(
+        ([channel, payload]) =>
+          channel === IPC.SPORTS_DATA_UPDATED &&
+          (payload as { ok?: boolean }).ok,
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      send.mock.calls.filter(
+        ([channel]) => channel === IPC.SPORTS_FETCH_WARNING,
+      ),
+    ).toHaveLength(0);
   });
 
   it("does not run a queued forced refresh after its predecessor is cancelled", async () => {
@@ -80,7 +147,9 @@ describe("Sports refresh cancellation", () => {
     let release!: (events: []) => void;
     vi.mocked(fetchLeagueEventsForDateWithFallback).mockImplementation(() => {
       eventFetchCount++;
-      return new Promise((resolve) => { release = resolve as (events: []) => void; });
+      return new Promise((resolve) => {
+        release = resolve as (events: []) => void;
+      });
     });
 
     const predecessor = refreshSportsData("Basketball", false);
@@ -90,7 +159,9 @@ describe("Sports refresh cancellation", () => {
     release([]);
 
     await expect(predecessor).resolves.toMatchObject({ status: "cancelled" });
-    await expect(queuedForcedRefresh).resolves.toMatchObject({ status: "cancelled" });
+    await expect(queuedForcedRefresh).resolves.toMatchObject({
+      status: "cancelled",
+    });
     expect(eventFetchCount).toBe(1);
   });
 
@@ -102,13 +173,20 @@ describe("Sports refresh cancellation", () => {
     `);
     SportsModule.initialize(db);
     let release!: () => void;
-    const activeSync = syncRegistry.runSync("sports:Basketball", "manual", async () => {
-      await new Promise<void>((resolve) => { release = resolve; });
-    });
+    const activeSync = syncRegistry.runSync(
+      "sports:Basketball",
+      "manual",
+      async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      },
+    );
     expect(syncRegistry.cancel("sports:Basketball")).toBe(true);
 
     await expect(addSportsLeague("L1", "Basketball")).resolves.toMatchObject({
-      leagueId: "L1", enabled: true,
+      leagueId: "L1",
+      enabled: true,
     });
     release();
     await expect(activeSync).resolves.toMatchObject({ status: "cancelled" });
@@ -129,7 +207,9 @@ describe("Sports refresh cancellation", () => {
     let release!: (events: []) => void;
     vi.mocked(fetchLeagueEventsForDateWithFallback).mockImplementation(() => {
       eventFetchCount++;
-      return new Promise((resolve) => { release = resolve as (events: []) => void; });
+      return new Promise((resolve) => {
+        release = resolve as (events: []) => void;
+      });
     });
     isHarness.mockReturnValue(false);
     SportsModule.initialize(db);
@@ -138,7 +218,9 @@ describe("Sports refresh cancellation", () => {
     expect(syncRegistry.cancel("sports:Basketball")).toBe(true);
     release([]);
 
-    await expect(queuedForcedRefresh).resolves.toMatchObject({ status: "cancelled" });
+    await expect(queuedForcedRefresh).resolves.toMatchObject({
+      status: "cancelled",
+    });
     expect(eventFetchCount).toBe(1);
   });
 
@@ -155,10 +237,22 @@ describe("Sports refresh cancellation", () => {
     `);
     SportsModule.initialize(db);
     vi.mocked(fetchLeaguesForSport).mockResolvedValue([
-      { leagueId: "L1", sport: "Basketball", name: "League 1", country: null, logoUrl: null, enabled: true, sortOrder: 0 },
+      {
+        leagueId: "L1",
+        sport: "Basketball",
+        name: "League 1",
+        country: null,
+        logoUrl: null,
+        enabled: true,
+        sortOrder: 0,
+      },
     ]);
     let rejectBadgeFetch!: (error: Error) => void;
-    vi.mocked(fetchTeamBadgesForLeague).mockReturnValue(new Promise((_, reject) => { rejectBadgeFetch = reject; }));
+    vi.mocked(fetchTeamBadgesForLeague).mockReturnValue(
+      new Promise((_, reject) => {
+        rejectBadgeFetch = reject;
+      }),
+    );
 
     const outcomePromise = refreshSportsBadges("Basketball", true);
     await vi.waitFor(() => expect(fetchTeamBadgesForLeague).toHaveBeenCalled());
@@ -166,8 +260,23 @@ describe("Sports refresh cancellation", () => {
     rejectBadgeFetch(new DOMException("aborted", "AbortError"));
     const outcome = await outcomePromise;
 
-    expect(outcome).toMatchObject({ status: "cancelled", progress: { total: 1, completed: 0 } });
-    expect(db.prepare("SELECT fetched_at FROM sports_cache_meta WHERE sport = 'badge:Basketball:L1'").get()).toEqual({ fetched_at: 123 });
-    expect(send.mock.calls.filter(([channel, payload]) => channel === IPC.SPORTS_DATA_UPDATED && (payload as { ok?: boolean }).ok)).not.toHaveLength(0);
+    expect(outcome).toMatchObject({
+      status: "cancelled",
+      progress: { total: 1, completed: 0 },
+    });
+    expect(
+      db
+        .prepare(
+          "SELECT fetched_at FROM sports_cache_meta WHERE sport = 'badge:Basketball:L1'",
+        )
+        .get(),
+    ).toEqual({ fetched_at: 123 });
+    expect(
+      send.mock.calls.filter(
+        ([channel, payload]) =>
+          channel === IPC.SPORTS_DATA_UPDATED &&
+          (payload as { ok?: boolean }).ok,
+      ),
+    ).not.toHaveLength(0);
   });
 });

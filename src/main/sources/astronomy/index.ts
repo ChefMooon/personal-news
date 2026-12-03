@@ -195,7 +195,9 @@ export async function triggerAstronomyRefresh(
           target.id,
           weatherTimestamp,
           trigger,
-        ).finally(() => { inFlight.delete(flightKey); });
+        ).finally(() => {
+          inFlight.delete(flightKey);
+        });
         inFlight.set(flightKey, task);
       }
       let committed: boolean;
@@ -236,9 +238,15 @@ export async function triggerAstronomyRefresh(
     trigger === "automatic" ? "scheduled" : "manual",
     (context) => refresh(context, true),
   );
-  if (outcome.status === "skipped") return { ok: true, error: null, refreshedCount: 0 };
+  if (outcome.status === "skipped")
+    return { ok: true, error: null, refreshedCount: 0 };
   const value = outcome.value;
-  return { ok: value?.ok ?? true, error: value?.error ?? null, refreshedCount: value?.refreshedCount ?? 0, ...cancelFields(outcome) };
+  return {
+    ok: value?.ok ?? true,
+    error: value?.error ?? null,
+    refreshedCount: value?.refreshedCount ?? 0,
+    ...cancelFields(outcome),
+  };
 }
 
 export function getAstronomySnapshot(locationId: string) {

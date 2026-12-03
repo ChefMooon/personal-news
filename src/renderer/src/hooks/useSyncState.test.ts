@@ -14,15 +14,21 @@ vi.mock("react", async (importOriginal) => {
     useCallback: (callback: unknown) => callback,
     useEffect: () => {},
     useState: (initial: unknown) => [
-      hookMocks.stateValues.shift() ?? initial, (value: unknown) => hookMocks.pendingChanges.push(value),
+      hookMocks.stateValues.shift() ?? initial,
+      (value: unknown) => hookMocks.pendingChanges.push(value),
     ],
   };
 });
 vi.mock("sonner", () => ({ toast: { error: hookMocks.toastError } }));
 
-import { deriveSyncButtonStatus,
+import {
+  deriveSyncButtonStatus,
   deriveSyncProgress,
-  deriveSyncStatus, getSyncStateSnapshot, subscribeToSyncState, useSyncButton, useSyncState,
+  deriveSyncStatus,
+  getSyncStateSnapshot,
+  subscribeToSyncState,
+  useSyncButton,
+  useSyncState,
 } from "./useSyncState";
 import { IPC, type SyncKey } from "../../../shared/ipc-types";
 
@@ -55,15 +61,26 @@ describe("deriveSyncStatus", () => {
   it("matches across keys and gives stopping precedence over local pending", () => {
     expect(deriveSyncStatus([], keys, false)).toBe("idle");
     expect(deriveSyncStatus([], keys, true)).toBe("syncing");
-    expect(deriveSyncStatus([
-      { key: "weather", status: "running", origin: "manual", startedAt: 1 }], keys, false,
+    expect(
+      deriveSyncStatus(
+        [{ key: "weather", status: "running", origin: "manual", startedAt: 1 }],
+        keys,
+        false,
       ),
     ).toBe("syncing");
-    expect(deriveSyncStatus([
-      { key: "weather", status: "running", origin: "manual", startedAt: 1 },
-      { key: "youtube", status: "stopping", origin: "manual", startedAt: 2,
+    expect(
+      deriveSyncStatus(
+        [
+          { key: "weather", status: "running", origin: "manual", startedAt: 1 },
+          {
+            key: "youtube",
+            status: "stopping",
+            origin: "manual",
+            startedAt: 2,
           },
-    ], keys, true,
+        ],
+        keys,
+        true,
       ),
     ).toBe("stopping");
   });
@@ -118,19 +135,25 @@ describe("deriveSyncStatus", () => {
 
   it("subscribes before reading state and ignores an older initial response", async () => {
     let resolveInitial!: (value: unknown) => void;
-    initialState = new Promise((resolve) => { resolveInitial = resolve; });
+    initialState = new Promise((resolve) => {
+      resolveInitial = resolve;
+    });
     const changed = vi.fn();
     const cleanup = subscribeToSyncState(changed);
     expect(on).toHaveBeenCalledOnce();
     expect(invoke).toHaveBeenCalledOnce();
-    handlers[0]({ seq: 5, runs: [{ key: "weather", status: "running", origin: "manual", startedAt: 3 },
+    handlers[0]({
+      seq: 5,
+      runs: [
+        { key: "weather", status: "running", origin: "manual", startedAt: 3 },
       ],
     });
     resolveInitial({ seq: 4, runs: [] });
     await Promise.resolve();
     expect(getSyncStateSnapshot()).toEqual({
       seq: 5,
-      runs: [{ key: "weather", status: "running", origin: "manual", startedAt: 3 },
+      runs: [
+        { key: "weather", status: "running", origin: "manual", startedAt: 3 },
       ],
     });
     cleanup();
@@ -140,14 +163,21 @@ describe("deriveSyncStatus", () => {
 
   it("ignores an initial response that resolves after unsubscribe and resubscribe", async () => {
     let resolveFirst!: (value: unknown) => void;
-    initialState = new Promise((resolve) => { resolveFirst = resolve; });
+    initialState = new Promise((resolve) => {
+      resolveFirst = resolve;
+    });
     const cleanupFirst = subscribeToSyncState(vi.fn());
     cleanupFirst();
 
     let resolveSecond!: (value: unknown) => void;
-    initialState = new Promise((resolve) => { resolveSecond = resolve; });
+    initialState = new Promise((resolve) => {
+      resolveSecond = resolve;
+    });
     const cleanupSecond = subscribeToSyncState(vi.fn());
-    const current = { seq: 2, runs: [{ key: "weather", status: "running", origin: "manual", startedAt: 2 },
+    const current = {
+      seq: 2,
+      runs: [
+        { key: "weather", status: "running", origin: "manual", startedAt: 2 },
       ],
     };
     handlers[1](current);
@@ -163,17 +193,24 @@ describe("deriveSyncStatus", () => {
 
   it("logs an initial state read failure and retains a newer event snapshot", async () => {
     let rejectInitial!: (error: Error) => void;
-    initialState = new Promise((_resolve, reject) => { rejectInitial = reject; });
+    initialState = new Promise((_resolve, reject) => {
+      rejectInitial = reject;
+    });
     const logError = vi.spyOn(console, "error").mockImplementation(() => {});
     const cleanup = subscribeToSyncState(vi.fn());
-    const latest = { seq: 9, runs: [{ key: "weather", status: "running", origin: "manual", startedAt: 1 },
+    const latest = {
+      seq: 9,
+      runs: [
+        { key: "weather", status: "running", origin: "manual", startedAt: 1 },
       ],
     };
     handlers[0](latest);
     rejectInitial(new Error("IPC unavailable"));
     await Promise.resolve();
     await Promise.resolve();
-    expect(logError).toHaveBeenCalledWith("Failed to load sync state:", expect.any(Error),
+    expect(logError).toHaveBeenCalledWith(
+      "Failed to load sync state:",
+      expect.any(Error),
     );
     expect(getSyncStateSnapshot()).toEqual(latest);
     cleanup();

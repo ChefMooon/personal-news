@@ -1,12 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  ArrowDown,
-  ArrowUp,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { SportOrderControl } from "./SportOrderControl";
@@ -52,7 +46,12 @@ import { getLeagueKey, getTrackedTeamMeta } from "./league-display";
 import { SportIcon } from "./SportLabel";
 import { SyncButton } from "../../components/ui/sync-button";
 import { useSyncButton } from "../../hooks/useSyncState";
-import { formatStoppedNote, sportsBadgeKey, sportsKey, type SyncCancelFields } from "../../../../shared/sync";
+import {
+  formatStoppedNote,
+  sportsBadgeKey,
+  sportsKey,
+  type SyncCancelFields,
+} from "../../../../shared/sync";
 import {
   SPORTS_PAGE_SPORT_ORDER_KEY,
   normalizeSportOrder,
@@ -229,36 +228,54 @@ export function SportsSettingsTab(): React.ReactElement {
   );
   const sportLabel = getSportLabel(selectedSport);
 
-  const refreshNow = useCallback(async () => (await window.api.invoke(
-    IPC.SPORTS_REFRESH,
-    { sport: selectedSport },
-  )) as IpcMutationResult & SyncCancelFields, [selectedSport]);
-  const refreshBadgesNow = useCallback(async () => (await window.api.invoke(
-    IPC.SPORTS_REFRESH_BADGES,
-    { sport: selectedSport },
-  )) as IpcMutationResult & SyncCancelFields, [selectedSport]);
-  const handleRefreshSettled = useCallback(async (result: IpcMutationResult & SyncCancelFields) => {
-    if (result.cancelled) {
-      toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
-      await loadData();
-    } else if (!result.ok) {
-      toast.error(result.error ?? "Failed to refresh sports data.");
-    } else {
-      toast.success("Sports refresh complete.");
-      await loadData();
-    }
-  }, [loadData]);
-  const handleBadgesSettled = useCallback(async (result: IpcMutationResult & SyncCancelFields) => {
-    if (result.cancelled) {
-      toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
-      await loadData();
-    } else if (!result.ok) {
-      toast.error(result.error ?? "Failed to refresh sports badges and logos.");
-    } else {
-      toast.success("Sports badges and logos refresh complete.");
-      await loadData();
-    }
-  }, [loadData]);
+  const refreshNow = useCallback(
+    async () =>
+      (await window.api.invoke(IPC.SPORTS_REFRESH, {
+        sport: selectedSport,
+      })) as IpcMutationResult & SyncCancelFields,
+    [selectedSport],
+  );
+  const refreshBadgesNow = useCallback(
+    async () =>
+      (await window.api.invoke(IPC.SPORTS_REFRESH_BADGES, {
+        sport: selectedSport,
+      })) as IpcMutationResult & SyncCancelFields,
+    [selectedSport],
+  );
+  const handleRefreshSettled = useCallback(
+    async (result: IpcMutationResult & SyncCancelFields) => {
+      if (result.cancelled) {
+        toast.info(
+          formatStoppedNote(result.progress ?? { completed: 0, total: 0 }),
+        );
+        await loadData();
+      } else if (!result.ok) {
+        toast.error(result.error ?? "Failed to refresh sports data.");
+      } else {
+        toast.success("Sports refresh complete.");
+        await loadData();
+      }
+    },
+    [loadData],
+  );
+  const handleBadgesSettled = useCallback(
+    async (result: IpcMutationResult & SyncCancelFields) => {
+      if (result.cancelled) {
+        toast.info(
+          formatStoppedNote(result.progress ?? { completed: 0, total: 0 }),
+        );
+        await loadData();
+      } else if (!result.ok) {
+        toast.error(
+          result.error ?? "Failed to refresh sports badges and logos.",
+        );
+      } else {
+        toast.success("Sports badges and logos refresh complete.");
+        await loadData();
+      }
+    },
+    [loadData],
+  );
   const scoresSync = useSyncButton({
     keys: [sportsKey(selectedSport)],
     start: refreshNow,

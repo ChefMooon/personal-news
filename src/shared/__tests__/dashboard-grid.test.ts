@@ -381,7 +381,9 @@ describe("dashboard grid contract", () => {
     );
 
     for (const result of [moved, dragged]) {
-      expect(result.widget_instances[hiddenId]).toEqual(hiddenSnapshot.instance);
+      expect(result.widget_instances[hiddenId]).toEqual(
+        hiddenSnapshot.instance,
+      );
       expect(result.widget_visibility[hiddenId]).toBe(
         hiddenSnapshot.visibility,
       );
@@ -447,9 +449,7 @@ describe("dashboard grid contract", () => {
         saved_posts_1: { moduleId: "saved_posts", size: "small" },
       },
     });
-    const consoleWarn = vi
-      .spyOn(console, "warn")
-      .mockImplementation(() => {});
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     expect(
       applyToVisibleWidgets(layout, new Set(["sports_1"]), (visible) => ({

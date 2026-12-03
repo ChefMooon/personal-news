@@ -931,7 +931,10 @@ export function applyWeatherEnabled(enabled: boolean): void {
   schedulePolling();
   if (enabled) {
     void triggerWeatherRefresh().catch((error) => {
-      console.error("[Weather] Failed to refresh after enabling feature:", error);
+      console.error(
+        "[Weather] Failed to refresh after enabling feature:",
+        error,
+      );
     });
   }
 }
@@ -971,10 +974,18 @@ export async function triggerWeatherRefresh(
     throw new Error("Weather is disabled.");
   }
   if (trigger === "automatic" && dbRef && isDevTestDataActive(dbRef)) {
-    return { status: "completed", value: 0, progress: { total: 0, completed: 0 } };
+    return {
+      status: "completed",
+      value: 0,
+      progress: { total: 0, completed: 0 },
+    };
   }
 
-  return syncRegistry.runSync("weather", trigger === "automatic" ? "scheduled" : "manual", (context) => doRefresh(locationId, trigger, context));
+  return syncRegistry.runSync(
+    "weather",
+    trigger === "automatic" ? "scheduled" : "manual",
+    (context) => doRefresh(locationId, trigger, context),
+  );
 }
 
 export function getWeatherStatus(): WeatherStatus {

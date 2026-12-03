@@ -141,7 +141,9 @@ try {
         .first()
         .getByRole("button", { name: "Refresh weather data" });
       if (!(await refreshWeatherButton.isEnabled()))
-        throw Error("Weather refresh must remain enabled while snapshot is pending");
+        throw Error(
+          "Weather refresh must remain enabled while snapshot is pending",
+        );
     }
     const pendingStable = await widgets.evaluateAll((elements) =>
       elements.every(

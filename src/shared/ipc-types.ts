@@ -856,7 +856,8 @@ export interface UpdateStatusEvent {
   /** True only after this process has received electron-updater's downloaded event. */
   downloadedReady?: boolean;
   operationOrigin?: "manual" | "automatic";
-  operationPhase?: "checking" | "downloading" | "ready" | "install-requested" | "error";
+  operationPhase?:
+    "checking" | "downloading" | "ready" | "install-requested" | "error";
   failedDuring?: "checking" | "downloading" | "ready" | "install-requested";
   downloadedVersion?: string;
   downloadedReleaseDate?: string;
@@ -1288,7 +1289,8 @@ export interface AstronomyStatus {
   enabled: boolean;
 }
 
-export interface AstronomyRefreshResult extends IpcMutationResult, SyncCancelFields {
+export interface AstronomyRefreshResult
+  extends IpcMutationResult, SyncCancelFields {
   refreshedCount: number;
 }
 

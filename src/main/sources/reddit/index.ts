@@ -9,7 +9,11 @@ import { isDevTestDataActive } from "../../dev-test-data";
 import { isFeatureEnabled } from "../../features/feature-state";
 import { pollNtfy } from "./ntfy";
 import { notifySavedPostsSync } from "../../notifications/notification-service";
-import { cancelFields, syncRegistry, type SyncContext } from "../../sync/registry";
+import {
+  cancelFields,
+  syncRegistry,
+  type SyncContext,
+} from "../../sync/registry";
 
 const DEFAULT_NTFY_POLL_INTERVAL_MINUTES = 60;
 
@@ -102,22 +106,45 @@ function loadConfiguredPollInterval(): void {
 async function runNtfyPoll(options: {
   throwOnError: boolean;
   trigger: "automatic" | "manual";
-}): Promise<{ postsIngested: number; messagesReceived: number; linkOnlyCount: number; cancelled?: boolean; progress?: import("../../../shared/sync").SyncProgress }> {
+}): Promise<{
+  postsIngested: number;
+  messagesReceived: number;
+  linkOnlyCount: number;
+  cancelled?: boolean;
+  progress?: import("../../../shared/sync").SyncProgress;
+}> {
   if (options.trigger === "automatic" && dbRef && isDevTestDataActive(dbRef)) {
     return { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 };
   }
-  const outcome = await syncRegistry.runSync("saved_posts", options.trigger === "automatic" ? "scheduled" : "manual", (context) => runNtfyPollInner(options, context));
-  return { ...(outcome.status === "completed" || outcome.status === "cancelled" ? outcome.value ?? { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 } : { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 }), ...cancelFields(outcome) };
+  const outcome = await syncRegistry.runSync(
+    "saved_posts",
+    options.trigger === "automatic" ? "scheduled" : "manual",
+    (context) => runNtfyPollInner(options, context),
+  );
+  return {
+    ...(outcome.status === "completed" || outcome.status === "cancelled"
+      ? (outcome.value ?? {
+          postsIngested: 0,
+          messagesReceived: 0,
+          linkOnlyCount: 0,
+        })
+      : { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 }),
+    ...cancelFields(outcome),
+  };
 }
 
-async function runNtfyPollInner(options: {
-  throwOnError: boolean;
-  trigger: "automatic" | "manual";
-}, context: SyncContext): Promise<{ postsIngested: number; messagesReceived: number; linkOnlyCount: number }> {
-  if (
-    options.trigger === "automatic" &&
-    !isFeatureEnabled("saved_posts")
-  ) {
+async function runNtfyPollInner(
+  options: {
+    throwOnError: boolean;
+    trigger: "automatic" | "manual";
+  },
+  context: SyncContext,
+): Promise<{
+  postsIngested: number;
+  messagesReceived: number;
+  linkOnlyCount: number;
+}> {
+  if (options.trigger === "automatic" && !isFeatureEnabled("saved_posts")) {
     return { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 };
   }
   if (!dbRef) {
@@ -128,7 +155,9 @@ async function runNtfyPollInner(options: {
       return { postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 };
     }
     const result = await pollNtfy(dbRef, options.trigger, context);
-    const summary = context.signal.aborted ? null : getSetting("ntfy_last_sync_summary");
+    const summary = context.signal.aborted
+      ? null
+      : getSetting("ntfy_last_sync_summary");
     const parsedSummary = summary
       ? (JSON.parse(summary) as NtfyIngestCompleteEvent["summary"])
       : null;

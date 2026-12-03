@@ -28,11 +28,22 @@ import { refreshSportsData, SportsModule } from "..";
 
 function event(overrides: Partial<SportEvent>): SportEvent {
   return {
-    eventId: "db:1", leagueId: "nba", sport: "Basketball",
-    homeTeamId: "team", awayTeamId: "opponent", homeTeam: "Los Angeles Clippers",
-    awayTeam: "Toronto Raptors", homeTeamBadgeUrl: null, awayTeamBadgeUrl: null,
-    homeScore: null, awayScore: null, eventDate: "2026-08-02", eventTime: "19:00",
-    status: "Scheduled", venue: null, ...overrides,
+    eventId: "db:1",
+    leagueId: "nba",
+    sport: "Basketball",
+    homeTeamId: "team",
+    awayTeamId: "opponent",
+    homeTeam: "Los Angeles Clippers",
+    awayTeam: "Toronto Raptors",
+    homeTeamBadgeUrl: null,
+    awayTeamBadgeUrl: null,
+    homeScore: null,
+    awayScore: null,
+    eventDate: "2026-08-02",
+    eventTime: "19:00",
+    status: "Scheduled",
+    venue: null,
+    ...overrides,
   };
 }
 
@@ -62,48 +73,171 @@ describe("sports refresh provider identity", () => {
     `);
     SportsModule.initialize(db);
     const source = event({});
-    const pair = event({ eventId: "espn:1", homeTeamId: "espn:team", homeTeam: "LA Clippers", awayTeamId: "espn:opponent" });
+    const pair = event({
+      eventId: "espn:1",
+      homeTeamId: "espn:team",
+      homeTeam: "LA Clippers",
+      awayTeamId: "espn:opponent",
+    });
     const sourceFuture = event({ eventId: "db:2", eventDate: "2026-08-03" });
-    const future = event({ eventId: "espn:2", homeTeamId: "espn:team", homeTeam: "LA Clippers", awayTeamId: "espn:opponent", awayTeam: "Toronto", eventDate: "2026-08-03" });
-    const historySource = event({ eventId: "db:past", eventDate: "2026-08-01", status: "Final", homeScore: "100", awayScore: "99" });
-    const historyEspn = event({ ...historySource, eventId: "espn:past", homeTeamId: "espn:team", homeTeam: "LA Clippers", awayTeamId: "espn:opponent", awayTeam: "Toronto" });
-    const ambiguousSource = event({ eventId: "db:ambiguous", homeTeamId: "unknown", homeTeam: "Other Club", awayTeamId: "shared", awayTeam: "Shared Opponent", eventDate: "2026-08-04" });
-    const ambiguousEspn = event({ eventId: "espn:ambiguous", homeTeamId: "espn:unknown", homeTeam: "Unknown Club", awayTeamId: "espn:shared", awayTeam: "Shared Opponent", eventDate: "2026-08-04" });
-    const collisionEspn = event({ ...ambiguousEspn, eventId: "espn:ambiguous2", homeTeamId: "espn:unknown2", homeTeam: "Another Club" });
-    vi.mocked(fetchLeagueEventsForDateWithFallback).mockResolvedValue([source, pair, sourceFuture, future, historySource, historyEspn, ambiguousSource, ambiguousEspn, collisionEspn]);
+    const future = event({
+      eventId: "espn:2",
+      homeTeamId: "espn:team",
+      homeTeam: "LA Clippers",
+      awayTeamId: "espn:opponent",
+      awayTeam: "Toronto",
+      eventDate: "2026-08-03",
+    });
+    const historySource = event({
+      eventId: "db:past",
+      eventDate: "2026-08-01",
+      status: "Final",
+      homeScore: "100",
+      awayScore: "99",
+    });
+    const historyEspn = event({
+      ...historySource,
+      eventId: "espn:past",
+      homeTeamId: "espn:team",
+      homeTeam: "LA Clippers",
+      awayTeamId: "espn:opponent",
+      awayTeam: "Toronto",
+    });
+    const ambiguousSource = event({
+      eventId: "db:ambiguous",
+      homeTeamId: "unknown",
+      homeTeam: "Other Club",
+      awayTeamId: "shared",
+      awayTeam: "Shared Opponent",
+      eventDate: "2026-08-04",
+    });
+    const ambiguousEspn = event({
+      eventId: "espn:ambiguous",
+      homeTeamId: "espn:unknown",
+      homeTeam: "Unknown Club",
+      awayTeamId: "espn:shared",
+      awayTeam: "Shared Opponent",
+      eventDate: "2026-08-04",
+    });
+    const collisionEspn = event({
+      ...ambiguousEspn,
+      eventId: "espn:ambiguous2",
+      homeTeamId: "espn:unknown2",
+      homeTeam: "Another Club",
+    });
+    vi.mocked(fetchLeagueEventsForDateWithFallback).mockResolvedValue([
+      source,
+      pair,
+      sourceFuture,
+      future,
+      historySource,
+      historyEspn,
+      ambiguousSource,
+      ambiguousEspn,
+      collisionEspn,
+    ]);
 
     await refreshSportsData("Basketball", true);
-    expect(db.prepare("SELECT count(*) AS count FROM sports_events").get()).toEqual({ count: 9 });
-    expect(getTodayEvents(db, "Basketball", "2026-08-02").map((item) => item.eventId)).toEqual(["espn:1"]);
-    const compactGames = getEligibleTodayGames(getTodayEvents(db, "Basketball", "2026-08-03"), "2026-08-03");
+    expect(
+      db.prepare("SELECT count(*) AS count FROM sports_events").get(),
+    ).toEqual({ count: 9 });
+    expect(
+      getTodayEvents(db, "Basketball", "2026-08-02").map(
+        (item) => item.eventId,
+      ),
+    ).toEqual(["espn:1"]);
+    const compactGames = getEligibleTodayGames(
+      getTodayEvents(db, "Basketball", "2026-08-03"),
+      "2026-08-03",
+    );
     expect(compactGames.map((item) => item.eventId)).toEqual(["espn:2"]);
-    expect(getTodayEvents(db, "Basketball", "2026-08-04").map((item) => item.eventId).sort()).toEqual(["db:ambiguous", "espn:ambiguous", "espn:ambiguous2"]);
+    expect(
+      getTodayEvents(db, "Basketball", "2026-08-04")
+        .map((item) => item.eventId)
+        .sort(),
+    ).toEqual(["db:ambiguous", "espn:ambiguous", "espn:ambiguous2"]);
     const result = getTeamEvents(db, "team", "2026-08-01");
-    expect(result.next.map((item) => item.eventId)).toEqual(["espn:1", "espn:2"]);
+    expect(result.next.map((item) => item.eventId)).toEqual([
+      "espn:1",
+      "espn:2",
+    ]);
     expect(result.last.map((item) => item.eventId)).toEqual(["espn:past"]);
-    expect(resolveTrackedTeamSide(result.next[1], "team", "Los Angeles Clippers", "nba")).toBe("home");
+    expect(
+      resolveTrackedTeamSide(
+        result.next[1],
+        "team",
+        "Los Angeles Clippers",
+        "nba",
+      ),
+    ).toBe("home");
     const opponentResult = getTeamEvents(db, "opponent", "2026-08-01");
     const todayGame = getTodayEvents(db, "Basketball", "2026-08-03")[0];
     const copies = [result.next[1], opponentResult.next[1], todayGame];
     for (const game of copies) {
-      expect(resolveTrackedTeamSide(game, "team", "Los Angeles Clippers", "nba")).toBe("home");
-      expect(resolveTrackedTeamSide(game, "opponent", "Toronto Raptors", "nba")).toBe("away");
-      expect(resolveTrackedTeamSide(game, "opponent", "Toronto Raptors", "wnba")).toBeNull();
+      expect(
+        resolveTrackedTeamSide(game, "team", "Los Angeles Clippers", "nba"),
+      ).toBe("home");
+      expect(
+        resolveTrackedTeamSide(game, "opponent", "Toronto Raptors", "nba"),
+      ).toBe("away");
+      expect(
+        resolveTrackedTeamSide(game, "opponent", "Toronto Raptors", "wnba"),
+      ).toBeNull();
     }
     const teams = [
-      { teamId: "team", leagueId: "nba", sport: "Basketball", name: "Los Angeles Clippers", shortName: null, badgeUrl: null, enabled: true, sortOrder: 0 },
-      { teamId: "opponent", leagueId: "nba", sport: "Basketball", name: "Toronto Raptors", shortName: null, badgeUrl: null, enabled: true, sortOrder: 1 },
+      {
+        teamId: "team",
+        leagueId: "nba",
+        sport: "Basketball",
+        name: "Los Angeles Clippers",
+        shortName: null,
+        badgeUrl: null,
+        enabled: true,
+        sortOrder: 0,
+      },
+      {
+        teamId: "opponent",
+        leagueId: "nba",
+        sport: "Basketball",
+        name: "Toronto Raptors",
+        shortName: null,
+        badgeUrl: null,
+        enabled: true,
+        sortOrder: 1,
+      },
     ];
     vi.setSystemTime(new Date("2026-08-03T12:00:00"));
-    const props = { events: [copies[0]], teams, teamEventsById: { team: result, opponent: opponentResult }, selectedGameId: "espn:2", onSelectGame: () => {}, showTime: true };
-    const compact = renderToStaticMarkup(React.createElement(CompactSportsView, props));
-    const medium = renderToStaticMarkup(React.createElement(MediumLiveGameView, props));
+    const props = {
+      events: [copies[0]],
+      teams,
+      teamEventsById: { team: result, opponent: opponentResult },
+      selectedGameId: "espn:2",
+      onSelectGame: () => {},
+      showTime: true,
+    };
+    const compact = renderToStaticMarkup(
+      React.createElement(CompactSportsView, props),
+    );
+    const medium = renderToStaticMarkup(
+      React.createElement(MediumLiveGameView, props),
+    );
     expect(compact).toContain("Toronto Raptors");
     expect(medium).toContain("Toronto Raptors");
 
-    const collision = event({ eventId: "espn:collision", homeTeamId: "espn:collision", homeTeam: "Another Club", awayTeamId: "espn:opponent" });
-    vi.mocked(fetchLeagueEventsForDateWithFallback).mockResolvedValue([source, pair, collision]);
+    const collision = event({
+      eventId: "espn:collision",
+      homeTeamId: "espn:collision",
+      homeTeam: "Another Club",
+      awayTeamId: "espn:opponent",
+    });
+    vi.mocked(fetchLeagueEventsForDateWithFallback).mockResolvedValue([
+      source,
+      pair,
+      collision,
+    ]);
     await refreshSportsData("Basketball", true);
-    expect(getTeamEvents(db, "team", "2026-08-01").next.map((item) => item.eventId)).toEqual(["db:1", "db:2"]);
+    expect(
+      getTeamEvents(db, "team", "2026-08-01").next.map((item) => item.eventId),
+    ).toEqual(["db:1", "db:2"]);
   });
 });

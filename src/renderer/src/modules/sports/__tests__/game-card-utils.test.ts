@@ -160,7 +160,10 @@ describe("SportLabel", () => {
 
   it("renders the Trophy fallback for unknown SportIcon values", () => {
     const html = renderToStaticMarkup(
-      React.createElement(SportIcon, { sport: "Cricket", className: "text-current" }),
+      React.createElement(SportIcon, {
+        sport: "Cricket",
+        className: "text-current",
+      }),
     );
     expect(html).toContain("text-current");
     expect(html).toContain("lucide-trophy");

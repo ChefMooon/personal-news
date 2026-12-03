@@ -284,7 +284,17 @@ export function StandingsTable({
           ) : error ? (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed px-3 py-3 text-sm text-muted-foreground">
               {error}
-              <Button type="button" variant="outline" size="sm" onClick={() => { setHasLoaded(false); setError(null); }}>Retry</Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setHasLoaded(false);
+                  setError(null);
+                }}
+              >
+                Retry
+              </Button>
             </div>
           ) : rows.length === 0 ? (
             <div className="rounded-xl border border-dashed px-3 py-3 text-sm text-muted-foreground">

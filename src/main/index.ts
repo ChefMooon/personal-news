@@ -11,7 +11,7 @@ import {
   type Rectangle,
 } from "electron";
 import { existsSync, writeFileSync } from "fs";
-import { join } from "path";
+import { isAbsolute, join, resolve } from "path";
 import { electronApp, optimizer, is } from "@electron-toolkit/utils";
 import { IPC } from "../shared/ipc-types";
 import {
@@ -24,7 +24,10 @@ import { registerModule, initializeAll, shutdownAll } from "./sources/registry";
 import { YouTubeModule } from "./sources/youtube/index";
 import { RedditModule } from "./sources/reddit/index";
 import { ScriptManagerModule } from "./sources/scripts/index";
-import { isTrustedRendererUrl, parseExternalHttpUrl } from "./security/ipc-policy";
+import {
+  isTrustedRendererUrl,
+  parseExternalHttpUrl,
+} from "./security/ipc-policy";
 import { WeatherModule } from "./sources/weather/index";
 import { AstronomyModule } from "./sources/astronomy/index";
 import { SportsModule } from "./sources/sports/index";
@@ -60,6 +63,24 @@ const HARNESS_CDP_PORT_ENV = "PERSONAL_NEWS_HARNESS_CDP_PORT";
 
 let profileSelectionError: string | null = null;
 try {
+  const smokeProfile = process.argv.includes(SMOKE_TEST_FLAG)
+    ? process.env.PERSONAL_NEWS_SMOKE_PROFILE
+    : undefined;
+  if (process.argv.includes(SMOKE_TEST_FLAG)) {
+    if (
+      !smokeProfile ||
+      !isAbsolute(smokeProfile) ||
+      !process.env.PERSONAL_NEWS_DB_PATH ||
+      resolve(process.env.PERSONAL_NEWS_DB_PATH) !==
+        resolve(smokeProfile, "data.db")
+    ) {
+      throw new DatabaseProfileError(
+        "Smoke test requires an isolated profile and its data.db.",
+      );
+    }
+    app.setPath("userData", smokeProfile);
+    app.setPath("sessionData", smokeProfile);
+  }
   const harnessMode = !app.isPackaged && process.env[HARNESS_MODE_ENV] === "1";
   const profile = resolveDatabaseProfile({
     isPackaged: app.isPackaged,
@@ -652,10 +673,26 @@ function createWindow(): BrowserWindow {
   });
 
   mainWindow.webContents.on("will-navigate", (event, navigationUrl) => {
-    if (!isTrustedRendererUrl(navigationUrl, app.isPackaged, process.env["ELECTRON_RENDERER_URL"], join(__dirname, "../renderer/index.html"))) event.preventDefault();
+    if (
+      !isTrustedRendererUrl(
+        navigationUrl,
+        app.isPackaged,
+        process.env["ELECTRON_RENDERER_URL"],
+        join(__dirname, "../renderer/index.html"),
+      )
+    )
+      event.preventDefault();
   });
   mainWindow.webContents.on("will-redirect", (event, navigationUrl) => {
-    if (!isTrustedRendererUrl(navigationUrl, app.isPackaged, process.env["ELECTRON_RENDERER_URL"], join(__dirname, "../renderer/index.html"))) event.preventDefault();
+    if (
+      !isTrustedRendererUrl(
+        navigationUrl,
+        app.isPackaged,
+        process.env["ELECTRON_RENDERER_URL"],
+        join(__dirname, "../renderer/index.html"),
+      )
+    )
+      event.preventDefault();
   });
 
   if (is.dev && process.env["ELECTRON_RENDERER_URL"]) {
@@ -697,6 +734,11 @@ app.whenReady().then(() => {
     const smokeTestRun = isSmokeTestRun();
     const lockAcquired = app.requestSingleInstanceLock();
     if (!lockAcquired) {
+      if (smokeTestRun) {
+        throw new Error(
+          "Smoke test could not acquire its isolated instance lock.",
+        );
+      }
       app.quit();
       return;
     }

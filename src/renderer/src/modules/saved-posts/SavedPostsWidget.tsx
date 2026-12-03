@@ -223,7 +223,9 @@ function SavedPostsWidget(): React.ReactElement {
     }
     const url =
       post.source === "reddit"
-        ? toRedditPostUrl(post.metadata_status === "link_only" ? post.url : post.permalink)
+        ? toRedditPostUrl(
+            post.metadata_status === "link_only" ? post.url : post.permalink,
+          )
         : post.url;
     window.api.invoke(IPC.SHELL_OPEN_EXTERNAL, url).catch((err) => {
       toast.error(
@@ -235,7 +237,9 @@ function SavedPostsWidget(): React.ReactElement {
   const handlePeekExternal = (post: SavedPost): void => {
     const url =
       post.source === "reddit"
-        ? toRedditPostUrl(post.metadata_status === "link_only" ? post.url : post.permalink)
+        ? toRedditPostUrl(
+            post.metadata_status === "link_only" ? post.url : post.permalink,
+          )
         : post.url;
     window.api.invoke(IPC.SHELL_OPEN_EXTERNAL, url).catch((err) => {
       toast.error(

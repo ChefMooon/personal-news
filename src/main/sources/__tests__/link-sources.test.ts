@@ -10,7 +10,9 @@ import { parseBlueskyPostUrl } from "../bluesky";
 vi.mock("../generic-link-metadata", () => ({
   fetchGenericLinkMetadata: vi.fn(),
 }));
-vi.mock("../x-oembed", () => ({ fetchXPostText: vi.fn().mockResolvedValue(null) }));
+vi.mock("../x-oembed", () => ({
+  fetchXPostText: vi.fn().mockResolvedValue(null),
+}));
 vi.mock("../bluesky", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../bluesky")>()),
   fetchBlueskyPostText: vi.fn().mockResolvedValue(null),
@@ -26,15 +28,25 @@ describe("link source metadata", () => {
     );
 
     expect(metadata).toMatchObject({
-      postId: "abc123", title: "Reddit post (link only)", source: "reddit",
-      tags: ["godotengine"], metadataStatus: "link_only",
+      postId: "abc123",
+      title: "Reddit post (link only)",
+      source: "reddit",
+      tags: ["godotengine"],
+      metadataStatus: "link_only",
     });
   });
 
   it("routes ordinary Reddit pages through generic metadata fallback", async () => {
-    mockFetchGeneric.mockResolvedValueOnce({ title: "Subreddit page", description: null });
-    await expect(fetchMetadataForUrl("https://www.reddit.com/r/GodotEngine/", null)).resolves.toMatchObject({
-      source: "generic", title: "Subreddit page", url: "https://www.reddit.com/r/GodotEngine/",
+    mockFetchGeneric.mockResolvedValueOnce({
+      title: "Subreddit page",
+      description: null,
+    });
+    await expect(
+      fetchMetadataForUrl("https://www.reddit.com/r/GodotEngine/", null),
+    ).resolves.toMatchObject({
+      source: "generic",
+      title: "Subreddit page",
+      url: "https://www.reddit.com/r/GodotEngine/",
     });
     expect(mockFetchGeneric).toHaveBeenCalledTimes(1);
   });
@@ -140,14 +152,30 @@ describe("link source metadata", () => {
     "https://bsky.app/profile/user.example/post/3lxyzabc123?x=1#thread",
     "https://www.bsky.app/profile/user.example/post/3lxyzabc123/",
     "http://bsky.app/profile/user.example/post/3lxyzabc123",
-  ])("accepts Bluesky share variants for a stable post identity: %s", async (url) => {
-    expect(parseBlueskyPostUrl(url)).toEqual({ handle: "user.example", rkey: "3lxyzabc123" });
-    expect((await fetchMetadataForUrl(url, null)).postId).toBe("bsky_user.example_3lxyzabc123");
-  });
+  ])(
+    "accepts Bluesky share variants for a stable post identity: %s",
+    async (url) => {
+      expect(parseBlueskyPostUrl(url)).toEqual({
+        handle: "user.example",
+        rkey: "3lxyzabc123",
+      });
+      expect((await fetchMetadataForUrl(url, null)).postId).toBe(
+        "bsky_user.example_3lxyzabc123",
+      );
+    },
+  );
 
   it("keeps Bluesky profile and non-post URLs neutral", async () => {
-    const metadata = await fetchMetadataForUrl("https://bsky.app/profile/user.example", null);
-    expect(metadata).toMatchObject({ source: "bsky", title: "Bluesky link", author: null, body: null });
+    const metadata = await fetchMetadataForUrl(
+      "https://bsky.app/profile/user.example",
+      null,
+    );
+    expect(metadata).toMatchObject({
+      source: "bsky",
+      title: "Bluesky link",
+      author: null,
+      body: null,
+    });
     expect(metadata.postId).toMatch(/^link_/);
   });
 

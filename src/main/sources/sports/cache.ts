@@ -617,26 +617,39 @@ export function getTodayEvents(
     );
   const identitiesByLeague = new Map(
     [...new Set(filtered.map((event) => event.leagueId))].map((leagueId) => [
-      leagueId, getLeagueSnapshot(db, sport, leagueId).identities,
+      leagueId,
+      getLeagueSnapshot(db, sport, leagueId).identities,
     ]),
   );
-  const deduped = [...new Set(filtered.map((event) => event.leagueId))].flatMap((leagueId) => {
-    const identities = identitiesByLeague.get(leagueId) ?? new Map<string, string>();
-    return dedupeProviderEvents(filtered.filter((event) => event.leagueId === leagueId), identities)
-      .map((event) => withProviderIdentities(event, identities));
-  });
+  const deduped = [...new Set(filtered.map((event) => event.leagueId))].flatMap(
+    (leagueId) => {
+      const identities =
+        identitiesByLeague.get(leagueId) ?? new Map<string, string>();
+      return dedupeProviderEvents(
+        filtered.filter((event) => event.leagueId === leagueId),
+        identities,
+      ).map((event) => withProviderIdentities(event, identities));
+    },
+  );
   const order = new Map(filtered.map((event, index) => [event.eventId, index]));
   return deduped.sort((a, b) => order.get(a.eventId)! - order.get(b.eventId)!);
 }
 
-function withProviderIdentities(event: SportEvent, identities: Map<string, string>): SportEvent {
+function withProviderIdentities(
+  event: SportEvent,
+  identities: Map<string, string>,
+): SportEvent {
   const home = event.homeTeamId ? identities.get(event.homeTeamId) : undefined;
   const away = event.awayTeamId ? identities.get(event.awayTeamId) : undefined;
   if (home && home === away) return { ...event };
-  const trackedTeamIdentities: NonNullable<SportEvent["trackedTeamIdentities"]> = [];
+  const trackedTeamIdentities: NonNullable<
+    SportEvent["trackedTeamIdentities"]
+  > = [];
   if (home) trackedTeamIdentities.push({ teamId: home, side: "home" });
   if (away) trackedTeamIdentities.push({ teamId: away, side: "away" });
-  return trackedTeamIdentities.length ? { ...event, trackedTeamIdentities } : { ...event };
+  return trackedTeamIdentities.length
+    ? { ...event, trackedTeamIdentities }
+    : { ...event };
 }
 
 // Infer provider identities only from uniquely paired games with the same kickoff
@@ -655,9 +668,18 @@ function getProviderTeamIds(events: SportEvent[]): Map<string, string> {
     for (const event of items) {
       if (!event.eventTime) continue;
       for (const side of ["home", "away"] as const) {
-        const name = normalizeTeamLookupKey(side === "home" ? event.homeTeam : event.awayTeam);
+        const name = normalizeTeamLookupKey(
+          side === "home" ? event.homeTeam : event.awayTeam,
+        );
         if (!name) continue;
-        const key = JSON.stringify([event.sport, event.leagueId, event.eventDate, event.eventTime, side, name]);
+        const key = JSON.stringify([
+          event.sport,
+          event.leagueId,
+          event.eventDate,
+          event.eventTime,
+          side,
+          name,
+        ]);
         const matches = index.get(key) ?? [];
         // Two entries are enough to establish ambiguity.
         if (matches.length < 2) matches.push(event);
@@ -668,13 +690,25 @@ function getProviderTeamIds(events: SportEvent[]): Map<string, string> {
   };
   const sourceIndex = indexEvents(sportsDbEvents);
   const espnIndex = indexEvents(espnEvents);
-  const findMatches = (event: SportEvent, index: Map<string, SportEvent[]>): SportEvent[] => {
+  const findMatches = (
+    event: SportEvent,
+    index: Map<string, SportEvent[]>,
+  ): SportEvent[] => {
     if (!event.eventTime) return [];
     const matches = new Set<SportEvent>();
     for (const side of ["home", "away"] as const) {
-      const name = normalizeTeamLookupKey(side === "home" ? event.homeTeam : event.awayTeam);
+      const name = normalizeTeamLookupKey(
+        side === "home" ? event.homeTeam : event.awayTeam,
+      );
       if (!name) continue;
-      const key = JSON.stringify([event.sport, event.leagueId, event.eventDate, event.eventTime, side, name]);
+      const key = JSON.stringify([
+        event.sport,
+        event.leagueId,
+        event.eventDate,
+        event.eventTime,
+        side,
+        name,
+      ]);
       for (const match of index.get(key) ?? []) matches.add(match);
     }
     return [...matches];
@@ -684,7 +718,11 @@ function getProviderTeamIds(events: SportEvent[]): Map<string, string> {
   const espnToSource = new Map<string, Set<string>>();
   for (const source of sportsDbEvents) {
     const matches = findMatches(source, espnIndex);
-    if (matches.length !== 1 || findMatches(matches[0], sourceIndex).length !== 1) continue;
+    if (
+      matches.length !== 1 ||
+      findMatches(matches[0], sourceIndex).length !== 1
+    )
+      continue;
     const espn = matches[0];
     for (const [sourceId, espnId] of [
       [source.homeTeamId, espn.homeTeamId],
@@ -711,12 +749,20 @@ function getProviderTeamIds(events: SportEvent[]): Map<string, string> {
 // Pair different provider rows only when their kickoff and at least one side
 // agree, and neither row has another possible partner. Known identities can
 // establish both sides even when both display names differ.
-function dedupeProviderEvents(events: SportEvent[], identities: Map<string, string>): SportEvent[] {
+function dedupeProviderEvents(
+  events: SportEvent[],
+  identities: Map<string, string>,
+): SportEvent[] {
   const exact = dedupeEventsByMatch(events);
   const sources = exact.filter((event) => !event.eventId.startsWith("espn:"));
   const espn = exact.filter((event) => event.eventId.startsWith("espn:"));
   const kickoffKey = (event: SportEvent): string =>
-    JSON.stringify([event.sport, event.leagueId, event.eventDate, event.eventTime]);
+    JSON.stringify([
+      event.sport,
+      event.leagueId,
+      event.eventDate,
+      event.eventTime,
+    ]);
   const groupByKickoff = (items: SportEvent[]): Map<string, SportEvent[]> => {
     const groups = new Map<string, SportEvent[]>();
     for (const event of items) {
@@ -731,30 +777,62 @@ function dedupeProviderEvents(events: SportEvent[], identities: Map<string, stri
   const sourcesByKickoff = groupByKickoff(sources);
   const espnByKickoff = groupByKickoff(espn);
   const matches = (a: SportEvent, b: SportEvent): boolean => {
-    if (!a.eventTime || a.eventTime !== b.eventTime || a.eventDate !== b.eventDate ||
-        a.sport !== b.sport || a.leagueId !== b.leagueId) return false;
-    const sideMatches = (sourceId: string | null, providerId: string | null, sourceName: string, providerName: string): boolean => {
+    if (
+      !a.eventTime ||
+      a.eventTime !== b.eventTime ||
+      a.eventDate !== b.eventDate ||
+      a.sport !== b.sport ||
+      a.leagueId !== b.leagueId
+    )
+      return false;
+    const sideMatches = (
+      sourceId: string | null,
+      providerId: string | null,
+      sourceName: string,
+      providerName: string,
+    ): boolean => {
       const mapped = providerId ? identities.get(providerId) : undefined;
       if (mapped && sourceId) return mapped === sourceId;
       const name = normalizeTeamLookupKey(sourceName);
       return !!name && name === normalizeTeamLookupKey(providerName);
     };
-    const conflicts = (sourceId: string | null, providerId: string | null): boolean => {
+    const conflicts = (
+      sourceId: string | null,
+      providerId: string | null,
+    ): boolean => {
       const mapped = providerId ? identities.get(providerId) : undefined;
       return !!mapped && !!sourceId && mapped !== sourceId;
     };
-    if (conflicts(a.homeTeamId, b.homeTeamId) || conflicts(a.awayTeamId, b.awayTeamId)) return false;
-    return sideMatches(a.homeTeamId, b.homeTeamId, a.homeTeam, b.homeTeam) ||
-      sideMatches(a.awayTeamId, b.awayTeamId, a.awayTeam, b.awayTeam);
+    if (
+      conflicts(a.homeTeamId, b.homeTeamId) ||
+      conflicts(a.awayTeamId, b.awayTeamId)
+    )
+      return false;
+    return (
+      sideMatches(a.homeTeamId, b.homeTeamId, a.homeTeam, b.homeTeam) ||
+      sideMatches(a.awayTeamId, b.awayTeamId, a.awayTeam, b.awayTeam)
+    );
   };
   const removed = new Set<SportEvent>();
   for (const source of sources) {
     if (!source.eventTime) continue;
     const key = kickoffKey(source);
-    const candidates = (espnByKickoff.get(key) ?? []).filter((event) => matches(source, event));
-    if (candidates.length !== 1 || (sourcesByKickoff.get(key) ?? []).filter((event) => matches(event, candidates[0])).length !== 1) continue;
+    const candidates = (espnByKickoff.get(key) ?? []).filter((event) =>
+      matches(source, event),
+    );
+    if (
+      candidates.length !== 1 ||
+      (sourcesByKickoff.get(key) ?? []).filter((event) =>
+        matches(event, candidates[0]),
+      ).length !== 1
+    )
+      continue;
     const candidate = candidates[0];
-    removed.add(getEventQualityScore(candidate) >= getEventQualityScore(source) ? source : candidate);
+    removed.add(
+      getEventQualityScore(candidate) >= getEventQualityScore(source)
+        ? source
+        : candidate,
+    );
   }
   return exact.filter((event) => !removed.has(event));
 }
@@ -775,12 +853,23 @@ type SnapshotCache = {
 // Database objects are profile-specific; weak keys also avoid retaining closed profiles.
 const leagueSnapshots = new WeakMap<Database.Database, SnapshotCache>();
 
-function getLeagueSnapshot(db: Database.Database, sport: string, leagueId: string): LeagueSnapshot {
-  const totalChanges = (db.prepare("SELECT total_changes() AS count").get() as { count: number }).count;
+function getLeagueSnapshot(
+  db: Database.Database,
+  sport: string,
+  leagueId: string,
+): LeagueSnapshot {
+  const totalChanges = (
+    db.prepare("SELECT total_changes() AS count").get() as { count: number }
+  ).count;
   const dataVersion = db.pragma("data_version", { simple: true }) as number;
   let cache = leagueSnapshots.get(db);
   // A snapshot read inside a transaction must not survive a rollback.
-  if (db.inTransaction || !cache || cache.totalChanges !== totalChanges || cache.dataVersion !== dataVersion) {
+  if (
+    db.inTransaction ||
+    !cache ||
+    cache.totalChanges !== totalChanges ||
+    cache.dataVersion !== dataVersion
+  ) {
     cache = { totalChanges, dataVersion, leagues: new Map() };
     if (db.inTransaction) leagueSnapshots.delete(db);
     else leagueSnapshots.set(db, cache);
@@ -789,8 +878,9 @@ function getLeagueSnapshot(db: Database.Database, sport: string, leagueId: strin
   const existing = cache.leagues.get(key);
   if (existing) return existing;
 
-  const rows = db.prepare(
-    `SELECT se.event_id, se.league_id, se.sport, se.home_team_id, se.away_team_id,
+  const rows = db
+    .prepare(
+      `SELECT se.event_id, se.league_id, se.sport, se.home_team_id, se.away_team_id,
             se.home_team, se.away_team,
             COALESCE(ht.badge_url, hoc.badge_url) AS home_team_badge_url,
             COALESCE(at.badge_url, aoc.badge_url) AS away_team_badge_url,
@@ -802,11 +892,16 @@ function getLeagueSnapshot(db: Database.Database, sport: string, leagueId: strin
        LEFT JOIN sports_opponent_cache hoc ON hoc.team_id = se.home_team_id
        LEFT JOIN sports_opponent_cache aoc ON aoc.team_id = se.away_team_id
       WHERE se.league_id = ? AND se.sport = ?`,
-  ).all(leagueId, sport) as EventRow[];
+    )
+    .all(leagueId, sport) as EventRow[];
   const events = rows.map(mapEvent);
   const byTeam = new Map<string, SportEvent[]>();
   const byName = new Map<string, SportEvent[]>();
-  const add = (index: Map<string, SportEvent[]>, key: string | null, event: SportEvent): void => {
+  const add = (
+    index: Map<string, SportEvent[]>,
+    key: string | null,
+    event: SportEvent,
+  ): void => {
     if (!key) return;
     const matches = index.get(key) ?? [];
     if (matches[matches.length - 1] !== event) matches.push(event);
@@ -818,7 +913,12 @@ function getLeagueSnapshot(db: Database.Database, sport: string, leagueId: strin
     add(byName, normalizeTeamLookupKey(event.homeTeam), event);
     add(byName, normalizeTeamLookupKey(event.awayTeam), event);
   }
-  const snapshot = { identities: getProviderTeamIds(events), byTeam, byName, order: new Map(events.map((event, index) => [event, index])) };
+  const snapshot = {
+    identities: getProviderTeamIds(events),
+    byTeam,
+    byName,
+    order: new Map(events.map((event, index) => [event, index])),
+  };
   cache.leagues.set(key, snapshot);
   return snapshot;
 }
@@ -833,19 +933,32 @@ export function getTeamEvents(
   const normalizedTeamName = teamName ? normalizeTeamLookupKey(teamName) : null;
 
   if (!trackedTeam) return { last: [], next: [] };
-  const snapshot = getLeagueSnapshot(db, trackedTeam.sport, trackedTeam.leagueId);
+  const snapshot = getLeagueSnapshot(
+    db,
+    trackedTeam.sport,
+    trackedTeam.leagueId,
+  );
   const identities = snapshot.identities;
   const selectedEvents = new Set(snapshot.byTeam.get(teamId) ?? []);
   for (const [espnId, sourceId] of identities) {
     if (sourceId === teamId) {
-      for (const event of snapshot.byTeam.get(espnId) ?? []) selectedEvents.add(event);
+      for (const event of snapshot.byTeam.get(espnId) ?? [])
+        selectedEvents.add(event);
     }
   }
   if (normalizedTeamName != null) {
-    for (const event of snapshot.byName.get(normalizedTeamName) ?? []) selectedEvents.add(event);
+    for (const event of snapshot.byName.get(normalizedTeamName) ?? [])
+      selectedEvents.add(event);
   }
-  const events = dedupeProviderEvents([...selectedEvents].sort((a, b) => snapshot.order.get(a)! - snapshot.order.get(b)!), identities);
-  const teamEvents = events.map((event) => withProviderIdentities(event, identities));
+  const events = dedupeProviderEvents(
+    [...selectedEvents].sort(
+      (a, b) => snapshot.order.get(a)! - snapshot.order.get(b)!,
+    ),
+    identities,
+  );
+  const teamEvents = events.map((event) =>
+    withProviderIdentities(event, identities),
+  );
   const getEventLocalDate = (event: SportEvent): string => {
     return (
       getSportEventLocalDateKey(event.eventDate, event.eventTime) ??

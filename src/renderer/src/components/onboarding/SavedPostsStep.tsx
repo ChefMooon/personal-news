@@ -51,10 +51,7 @@ export function SavedPostsStep({
           Later
         </Button>
       </div>
-      <NtfyOnboardingWizard
-        isOpen={wizardOpen}
-        onClose={handleWizardClose}
-      />
+      <NtfyOnboardingWizard isOpen={wizardOpen} onClose={handleWizardClose} />
     </div>
   );
 }

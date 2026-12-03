@@ -54,7 +54,9 @@ export async function fetchBounded(
       const location = response.headers.get("location");
       if (!location || hop >= maxRedirects) {
         await response.body?.cancel();
-        throw new Error("Request redirected too many times or omitted its target.");
+        throw new Error(
+          "Request redirected too many times or omitted its target.",
+        );
       }
       let next: URL;
       try {
@@ -86,7 +88,8 @@ export async function readBoundedText(
   maxBytes = 2_000_000,
   signal?: AbortSignal,
 ): Promise<string> {
-  if (signal?.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
+  if (signal?.aborted)
+    throw signal.reason ?? new DOMException("Aborted", "AbortError");
   const declaredSize = Number(response.headers?.get?.("content-length"));
   if (Number.isFinite(declaredSize) && declaredSize > maxBytes) {
     await response.body?.cancel();
@@ -100,7 +103,9 @@ export async function readBoundedText(
     return text;
   }
   const reader = response.body.getReader();
-  const onAbort = () => { void reader.cancel(signal?.reason).catch(() => {}); };
+  const onAbort = () => {
+    void reader.cancel(signal?.reason).catch(() => {});
+  };
   signal?.addEventListener("abort", onAbort, { once: true });
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -121,17 +126,29 @@ export async function readBoundedText(
   }
   const bytes = new Uint8Array(size);
   let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
   return new TextDecoder().decode(bytes);
 }
 
-function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+function raceWithAbort<T>(
+  promise: Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
   if (!signal) return promise;
-  if (signal.aborted) return Promise.reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+  if (signal.aborted)
+    return Promise.reject(
+      signal.reason ?? new DOMException("Aborted", "AbortError"),
+    );
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+    const onAbort = () =>
+      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
     signal.addEventListener("abort", onAbort, { once: true });
-    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+    promise
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", onAbort));
   });
 }
 
@@ -148,7 +165,11 @@ export async function fetchBoundedText(
   if (signal?.aborted) controller.abort(signal.reason);
   signal?.addEventListener("abort", relayAbort, { once: true });
   try {
-    const response = await fetchBounded(url, { ...options, signal: controller.signal, timeoutMs: timeoutMs + 100 });
+    const response = await fetchBounded(url, {
+      ...options,
+      signal: controller.signal,
+      timeoutMs: timeoutMs + 100,
+    });
     const text = await readBoundedText(response, maxBytes, controller.signal);
     return { response, text };
   } finally {

@@ -250,43 +250,43 @@ function TemperatureAreaChart({
         </defs>
       )}
       {(height < 48
-          ? [chart.min, chart.max]
-          : [
-              chart.min,
-              chart.min != null && chart.max != null
-                ? (chart.min + chart.max) / 2
-                : null,
-              chart.max,
-            ]
-        ).map((value, index) => {
-          const y =
-            chartBottom -
-            ((value != null && chart.min != null ? value - chart.min : 0) /
-              (chart.min != null && chart.max != null
-                ? chart.max - chart.min || 1
-                : 1)) *
-              (chartBottom - chartTop);
-          return (
-            <g key={index}>
-              <line
-                x1={chartLeft}
-                x2={chartRight}
-                y1={y}
-                y2={y}
-                stroke="hsl(var(--border) / 0.35)"
-                strokeDasharray="2 3"
-              />
-              <text
-                x={0}
-                y={y + 3}
-                fill="hsl(var(--muted-foreground))"
-                fontSize="11"
-              >
-                {formatChartValue(value, metric, settings)}
-              </text>
-            </g>
-          );
-        })}
+        ? [chart.min, chart.max]
+        : [
+            chart.min,
+            chart.min != null && chart.max != null
+              ? (chart.min + chart.max) / 2
+              : null,
+            chart.max,
+          ]
+      ).map((value, index) => {
+        const y =
+          chartBottom -
+          ((value != null && chart.min != null ? value - chart.min : 0) /
+            (chart.min != null && chart.max != null
+              ? chart.max - chart.min || 1
+              : 1)) *
+            (chartBottom - chartTop);
+        return (
+          <g key={index}>
+            <line
+              x1={chartLeft}
+              x2={chartRight}
+              y1={y}
+              y2={y}
+              stroke="hsl(var(--border) / 0.35)"
+              strokeDasharray="2 3"
+            />
+            <text
+              x={0}
+              y={y + 3}
+              fill="hsl(var(--muted-foreground))"
+              fontSize="11"
+            >
+              {formatChartValue(value, metric, settings)}
+            </text>
+          </g>
+        );
+      })}
       {areaPaths.map((path, index) => (
         <path
           key={`area-${index}`}
@@ -427,15 +427,24 @@ export function WeatherHourly({
       presentation !== "compact" &&
       visible.length > 0 &&
       previous.points.length === visible.length &&
-      previous.points.every((point, index) => point.time === visible[index].time) &&
+      previous.points.every(
+        (point, index) => point.time === visible[index].time,
+      ) &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!compatible) {
-      const layers = [{ id: nextLayerId.current++, chart: chartSnapshot, opacity: 1 }];
+      const layers = [
+        { id: nextLayerId.current++, chart: chartSnapshot, opacity: 1 },
+      ];
       layersRef.current = layers;
       setChartLayers(layers);
-    } else if (previous.signature !== chartSignature && layersRef.current.length >= 4) {
+    } else if (
+      previous.signature !== chartSignature &&
+      layersRef.current.length >= 4
+    ) {
       // Snap to the latest chart if updates arrive faster than fades can finish.
-      const layers = [{ id: nextLayerId.current++, chart: chartSnapshot, opacity: 1 }];
+      const layers = [
+        { id: nextLayerId.current++, chart: chartSnapshot, opacity: 1 },
+      ];
       layersRef.current = layers;
       setChartLayers(layers);
     } else if (previous.signature !== chartSignature) {
@@ -453,8 +462,13 @@ export function WeatherHourly({
       ];
       layersRef.current = layers;
       setChartLayers(layers);
-    } else if (previous.width !== chartSnapshot.width || previous.height !== chartSnapshot.height) {
-      const layers = [{ id: nextLayerId.current++, chart: chartSnapshot, opacity: 1 }];
+    } else if (
+      previous.width !== chartSnapshot.width ||
+      previous.height !== chartSnapshot.height
+    ) {
+      const layers = [
+        { id: nextLayerId.current++, chart: chartSnapshot, opacity: 1 },
+      ];
       layersRef.current = layers;
       setChartLayers(layers);
     }
@@ -477,12 +491,17 @@ export function WeatherHourly({
       finish();
       return;
     }
-    const options: KeyframeAnimationOptions = { duration: 320, easing: "ease-out" };
+    const options: KeyframeAnimationOptions = {
+      duration: 320,
+      easing: "ease-out",
+    };
     const animations = chartLayers.map((layer, index) =>
-      layerElements.current.get(layer.id)!.animate(
-        [{ opacity: layer.opacity }, { opacity: index === 0 ? 1 : 0 }],
-        options,
-      ),
+      layerElements.current
+        .get(layer.id)!
+        .animate(
+          [{ opacity: layer.opacity }, { opacity: index === 0 ? 1 : 0 }],
+          options,
+        ),
     );
     animations[0].onfinish = finish;
     const onMotionChange = (): void => {
@@ -641,7 +660,11 @@ export function WeatherHourly({
                   }}
                   aria-hidden={index > 0 || undefined}
                   data-weather-outgoing-chart={index > 0 ? "" : undefined}
-                  className={index > 0 ? "pointer-events-none absolute inset-0" : undefined}
+                  className={
+                    index > 0
+                      ? "pointer-events-none absolute inset-0"
+                      : undefined
+                  }
                   style={{ opacity: layer.opacity }}
                 >
                   <TemperatureAreaChart

@@ -7,7 +7,10 @@ import {
   getTeamEvents,
   upsertEvents,
 } from "../cache";
-import { getTodayGame, resolveTrackedTeamSide } from "../../../../renderer/src/modules/sports/side-resolution";
+import {
+  getTodayGame,
+  resolveTrackedTeamSide,
+} from "../../../../renderer/src/modules/sports/side-resolution";
 
 function makeEvent(
   eventId: string,
@@ -70,17 +73,56 @@ describe("sports team event history", () => {
       ),
     ).toEqual(["espn:1", "espn:2"]);
     expect(getTeamEvents(db, "133602", "2026-08-01").next).toMatchObject([
-      { eventId: "espn:1", homeTeamId: "espn:nba:12", homeTeam: "LA Clippers", trackedTeamIdentities: [{ teamId: "133602", side: "home" }, { teamId: "raptors", side: "away" }] },
-      { eventId: "espn:2", homeTeamId: "espn:nba:12", homeTeam: "LA Clippers", trackedTeamIdentities: [{ teamId: "133602", side: "home" }] },
+      {
+        eventId: "espn:1",
+        homeTeamId: "espn:nba:12",
+        homeTeam: "LA Clippers",
+        trackedTeamIdentities: [
+          { teamId: "133602", side: "home" },
+          { teamId: "raptors", side: "away" },
+        ],
+      },
+      {
+        eventId: "espn:2",
+        homeTeamId: "espn:nba:12",
+        homeTeam: "LA Clippers",
+        trackedTeamIdentities: [{ teamId: "133602", side: "home" }],
+      },
     ]);
 
     const result = getTeamEvents(db, "133602", "2026-08-01");
     const inferred = result.next[0];
-    expect(resolveTrackedTeamSide(inferred, "133602", "Los Angeles Clippers", "nba")).toBe("home");
-    expect(getTodayGame(result, "2026-08-02", "133602", "Los Angeles Clippers", "nba")).toEqual(inferred);
-    expect(resolveTrackedTeamSide(inferred, "another-team", "Another Club", "nba")).toBeNull();
-    expect(resolveTrackedTeamSide(inferred, "133602", "Los Angeles Clippers", "wnba")).toBeNull();
-    expect(resolveTrackedTeamSide({ ...inferred, trackedTeamIdentities: undefined }, "133602", "Los Angeles Clippers", "nba")).toBeNull();
+    expect(
+      resolveTrackedTeamSide(inferred, "133602", "Los Angeles Clippers", "nba"),
+    ).toBe("home");
+    expect(
+      getTodayGame(
+        result,
+        "2026-08-02",
+        "133602",
+        "Los Angeles Clippers",
+        "nba",
+      ),
+    ).toEqual(inferred);
+    expect(
+      resolveTrackedTeamSide(inferred, "another-team", "Another Club", "nba"),
+    ).toBeNull();
+    expect(
+      resolveTrackedTeamSide(
+        inferred,
+        "133602",
+        "Los Angeles Clippers",
+        "wnba",
+      ),
+    ).toBeNull();
+    expect(
+      resolveTrackedTeamSide(
+        { ...inferred, trackedTeamIdentities: undefined },
+        "133602",
+        "Los Angeles Clippers",
+        "nba",
+      ),
+    ).toBeNull();
 
     db.exec(
       `INSERT INTO sports_events VALUES ('espn:collision', 'nba', 'Basketball', 'espn:nba:99', 'espn:nba:28', 'Another Club', 'Toronto Raptors', 'anotherclub', 'torontoraptors', NULL, NULL, '2026-08-02', '19:00', 'Scheduled', NULL, NULL, NULL, NULL)`,
@@ -103,7 +145,10 @@ describe("sports team event history", () => {
       INSERT INTO sports_events VALUES ('espn:1', 'nba', 'Basketball', 'espn:a', 'espn:b', 'Other Alpha', 'Beta', 'otheralpha', 'beta', NULL, NULL, '2026-08-02', '19:00', 'Scheduled', NULL, NULL, NULL, NULL);
     `);
     const prepare = vi.spyOn(db, "prepare");
-    const snapshotReads = () => prepare.mock.calls.filter(([sql]) => sql.includes("WHERE se.league_id = ? AND se.sport = ?")).length;
+    const snapshotReads = () =>
+      prepare.mock.calls.filter(([sql]) =>
+        sql.includes("WHERE se.league_id = ? AND se.sport = ?"),
+      ).length;
     expect(getTeamEvents(db, "a", "2026-08-01").next[0].eventId).toBe("espn:1");
     expect(getTeamEvents(db, "b", "2026-08-01").next[0].eventId).toBe("espn:1");
     expect(snapshotReads()).toBe(1);

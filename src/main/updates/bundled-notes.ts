@@ -27,7 +27,10 @@ export function lookupBundledNotes(version: string): BundledNotesLookup {
       violations: formatViolations(result.violations),
     };
   } catch (error) {
-    return { kind: "missing", error: error instanceof Error ? error.message : String(error) };
+    return {
+      kind: "missing",
+      error: error instanceof Error ? error.message : String(error),
+    };
   }
 }
 
@@ -43,7 +46,9 @@ export function readBundledNotes(version: string): ReleaseNotesDocument | null {
     );
     return { sections: [], fallbackText: result.fallbackText };
   }
-  console.warn(`[WhatsNew] No usable changelog entry for ${version}: ${result.error}`);
+  console.warn(
+    `[WhatsNew] No usable changelog entry for ${version}: ${result.error}`,
+  );
   return null;
 }
 

@@ -10,6 +10,10 @@
   "build": {
     "appId": "com.personalnews.app",
     "icon": "resources/icon.png",
+    "files": [
+      "!artifacts/**/*",
+      "!.venv/**/*"
+    ],
     "publish": [
       {
         "provider": "github",
@@ -44,7 +48,7 @@
           ]
         }
       ],
-      "artifactName": "${productName}-${version}-Setup-${arch}.${ext}"
+      "artifactName": "Personal-News-${version}-Setup-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,

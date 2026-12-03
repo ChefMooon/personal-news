@@ -1,6 +1,17 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { toast } from "sonner";
-import { IPC, type SyncKey, type SyncProgress, type SyncStateSnapshot } from "../../../shared/ipc-types";
+import {
+  IPC,
+  type SyncKey,
+  type SyncProgress,
+  type SyncStateSnapshot,
+} from "../../../shared/ipc-types";
 
 export type SyncStatus = "idle" | "syncing" | "stopping";
 
@@ -20,25 +31,42 @@ function applySnapshot(next: SyncStateSnapshot): void {
 }
 
 function isSyncStateSnapshot(value: unknown): value is SyncStateSnapshot {
-  return typeof value === "object" && value !== null &&
+  return (
+    typeof value === "object" &&
+    value !== null &&
     typeof (value as SyncStateSnapshot).seq === "number" &&
-    Array.isArray((value as SyncStateSnapshot).runs);
+    Array.isArray((value as SyncStateSnapshot).runs)
+  );
 }
 
 export function subscribeToSyncState(listener: () => void): () => void {
   listeners.add(listener);
   if (!unsubscribeFromIpc) {
     const generation = ++subscriptionGeneration;
-    unsubscribeFromIpc = window.api.on(IPC.SYNC_STATE_CHANGED, (payload: unknown) => {
-      if (generation === subscriptionGeneration && isSyncStateSnapshot(payload)) applySnapshot(payload);
-    });
-    void window.api.invoke(IPC.SYNC_GET_STATE).then((payload: unknown) => {
-      if (generation === subscriptionGeneration && listeners.size > 0 && isSyncStateSnapshot(payload)) {
-        applySnapshot(payload);
-      }
-    }).catch((error: unknown) => {
-      console.error("Failed to load sync state:", error);
-    });
+    unsubscribeFromIpc = window.api.on(
+      IPC.SYNC_STATE_CHANGED,
+      (payload: unknown) => {
+        if (
+          generation === subscriptionGeneration &&
+          isSyncStateSnapshot(payload)
+        )
+          applySnapshot(payload);
+      },
+    );
+    void window.api
+      .invoke(IPC.SYNC_GET_STATE)
+      .then((payload: unknown) => {
+        if (
+          generation === subscriptionGeneration &&
+          listeners.size > 0 &&
+          isSyncStateSnapshot(payload)
+        ) {
+          applySnapshot(payload);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to load sync state:", error);
+      });
   }
   return () => {
     listeners.delete(listener);
@@ -107,7 +135,7 @@ function errorMessage(error: unknown, fallback: string): string {
 export function useSyncState(keys: readonly SyncKey[]) {
   const keysKey = keys.filter((key) => key.length > 0).join("\u0000");
   const stableKeys = useMemo(
-    () => keysKey ? keysKey.split("\u0000") as SyncKey[] : [],
+    () => (keysKey ? (keysKey.split("\u0000") as SyncKey[]) : []),
     [keysKey],
   );
   const current = useSyncExternalStore(
@@ -133,10 +161,18 @@ export function useSyncButton<T>({
   start: () => Promise<T>;
   onSettled?: (result: T) => void | Promise<void>;
 }) {
-  const { status: sharedStatus, progress: sharedProgress, cancelSync: cancel } = useSyncState(keys);
+  const {
+    status: sharedStatus,
+    progress: sharedProgress,
+    cancelSync: cancel,
+  } = useSyncState(keys);
   const [localPending, setLocalPending] = useState(false);
   const [stopRequested, setStopRequested] = useState(false);
-  const status = deriveSyncButtonStatus(sharedStatus, localPending, stopRequested);
+  const status = deriveSyncButtonStatus(
+    sharedStatus,
+    localPending,
+    stopRequested,
+  );
 
   useEffect(() => {
     if (sharedStatus === "idle" && stopRequested && !localPending) {
@@ -148,10 +184,16 @@ export function useSyncButton<T>({
     setStopRequested(true);
     try {
       const result = await cancel();
-      if (typeof result === "object" && result !== null && "ok" in result && result.ok === false) {
-        const message = "error" in result && typeof result.error === "string"
-          ? result.error
-          : "The sync could not be cancelled.";
+      if (
+        typeof result === "object" &&
+        result !== null &&
+        "ok" in result &&
+        result.ok === false
+      ) {
+        const message =
+          "error" in result && typeof result.error === "string"
+            ? result.error
+            : "The sync could not be cancelled.";
         setStopRequested(false);
         toast.error(message);
       }
@@ -185,5 +227,9 @@ export function useSyncButton<T>({
     }
   }, [handleCancel, onSettled, start, status]);
 
-  return { status, progress: status === "syncing" ? sharedProgress : null, onClick };
+  return {
+    status,
+    progress: status === "syncing" ? sharedProgress : null,
+    onClick,
+  };
 }

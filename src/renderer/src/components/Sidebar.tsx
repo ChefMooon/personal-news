@@ -93,16 +93,15 @@ export function Sidebar(): React.ReactElement {
   const { scripts } = useScripts();
   const hasStaleScripts = scripts.some((s) => s.is_stale);
   const { config, setCollapsed } = useSidebarConfig();
-  const [narrowViewport, setNarrowViewport] = React.useState(() =>
-    window.matchMedia("(max-width: 639px)").matches,
+  const [narrowViewport, setNarrowViewport] = React.useState(
+    () => window.matchMedia("(max-width: 639px)").matches,
   );
   React.useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 639px)");
     const updateNarrowViewport = (): void =>
       setNarrowViewport(mediaQuery.matches);
     mediaQuery.addEventListener("change", updateNarrowViewport);
-    return () =>
-      mediaQuery.removeEventListener("change", updateNarrowViewport);
+    return () => mediaQuery.removeEventListener("change", updateNarrowViewport);
   }, []);
   const collapsed = config.collapsed || narrowViewport;
   const { enabled: redditDigestEnabled } = useRedditDigestEnabled();
@@ -195,7 +194,9 @@ export function Sidebar(): React.ReactElement {
             type="button"
             onClick={() => setCollapsed(!config.collapsed)}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
-            aria-label={config.collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={
+              config.collapsed ? "Expand sidebar" : "Collapse sidebar"
+            }
             aria-pressed={config.collapsed}
           >
             {config.collapsed ? (

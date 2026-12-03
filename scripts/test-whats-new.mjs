@@ -13,11 +13,15 @@ const changelog = readFileSync("CHANGELOG.md", "utf8");
 const currentNotes = parseReleaseNotes(
   findVersionSection(changelog, packageVersion).body,
 ).notes;
-assert(currentNotes.sections.length > 0, "CHANGELOG has no entry for package version");
+assert(
+  currentNotes.sections.length > 0,
+  "CHANGELOG has no entry for package version",
+);
 
 // Items from the most recent earlier release that the current entry lacks.
-const changelogVersions = [...changelog.matchAll(/^## \[(\d+\.\d+\.\d+)\] - /gm)]
-  .map((match) => match[1]);
+const changelogVersions = [
+  ...changelog.matchAll(/^## \[(\d+\.\d+\.\d+)\] - /gm),
+].map((match) => match[1]);
 const currentVersionIndex = changelogVersions.indexOf(packageVersion);
 const earlierVersion = changelogVersions[currentVersionIndex + 1];
 const bulletTexts = (notes) =>
@@ -33,8 +37,10 @@ const bulletTexts = (notes) =>
   );
 const currentItems = new Set(bulletTexts(currentNotes));
 const earlierOnlyItems = earlierVersion
-  ? bulletTexts(parseReleaseNotes(findVersionSection(changelog, earlierVersion).body).notes)
-      .filter((item) => !currentItems.has(item))
+  ? bulletTexts(
+      parseReleaseNotes(findVersionSection(changelog, earlierVersion).body)
+        .notes,
+    ).filter((item) => !currentItems.has(item))
   : [];
 
 const SIMULATED_VERSION = "9.9.9";
@@ -77,14 +83,21 @@ try {
         { timeout: 15_000 },
       );
       await noDialog();
-      record("seed", `Fresh profile seeded ${SEEN_KEY} silently to ${packageVersion}`);
+      record(
+        "seed",
+        `Fresh profile seeded ${SEEN_KEY} silently to ${packageVersion}`,
+      );
 
       // 2. Pre-update toast and Settings row
       const simulated = await invoke(page, "updates:simulateStatus", {
         version: SIMULATED_VERSION,
         releaseNotesHtml: SIMULATED_HTML,
       });
-      assert.equal(simulated?.ok, true, `simulateStatus failed: ${JSON.stringify(simulated)}`);
+      assert.equal(
+        simulated?.ok,
+        true,
+        `simulateStatus failed: ${JSON.stringify(simulated)}`,
+      );
       await page.getByText(`Update ${SIMULATED_VERSION} is ready.`).waitFor();
       const toast = page.locator("[data-sonner-toast]").filter({
         hasText: `Update ${SIMULATED_VERSION} is ready.`,
@@ -96,7 +109,9 @@ try {
         .getByText("Included in the update that is ready to install.")
         .waitFor();
       for (const heading of ["Added", "Fixed"]) {
-        await incoming.getByRole("heading", { name: heading, exact: true }).waitFor();
+        await incoming
+          .getByRole("heading", { name: heading, exact: true })
+          .waitFor();
       }
       for (const item of ["Nested note", "Simulated fix Beta"]) {
         await incoming.getByText(item, { exact: true }).waitFor();
@@ -106,7 +121,9 @@ try {
         .filter({ hasText: "Simulated feature" })
         .first();
       assert(
-        (await featureItem.innerText()).includes("Simulated feature Alpha with a link"),
+        (await featureItem.innerText()).includes(
+          "Simulated feature Alpha with a link",
+        ),
         "Simulated feature list item text is missing",
       );
       const fishItem = incoming
@@ -119,29 +136,44 @@ try {
       );
       const simulatedLink = incoming.getByRole("link", { name: "a link" });
       await simulatedLink.waitFor();
-      assert.equal(await simulatedLink.getAttribute("href"), "https://example.com/a");
-      await incoming.getByRole("button", { name: "Got it", exact: true }).click();
+      assert.equal(
+        await simulatedLink.getAttribute("href"),
+        "https://example.com/a",
+      );
+      await incoming
+        .getByRole("button", { name: "Got it", exact: true })
+        .click();
       await incoming.waitFor({ state: "hidden" });
       record("toast", "Toast opened and closed the incoming-update dialog");
 
       await page.getByRole("link", { name: "Settings", exact: true }).click();
-      await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+      await page
+        .getByRole("heading", { name: "Settings", exact: true })
+        .waitFor();
       await page.getByText(`Downloaded update ${SIMULATED_VERSION}`).waitFor();
-      await page.getByRole("button", { name: "Install and restart" }).first().waitFor();
+      await page
+        .getByRole("button", { name: "Install and restart" })
+        .first()
+        .waitFor();
       // The toast has its own "See what's new" link-button; target the outline button.
       await page
         .getByRole("button", { name: "See what's new", exact: true })
         .last()
         .click();
       await incoming.waitFor();
-      await incoming.getByRole("button", { name: "Got it", exact: true }).click();
+      await incoming
+        .getByRole("button", { name: "Got it", exact: true })
+        .click();
       await incoming.waitFor({ state: "hidden" });
       assert.equal(
         await invoke(page, "settings:get", SEEN_KEY),
         packageVersion,
         "Incoming-update dialog must not change the last-seen version",
       );
-      record("settings", "Settings Downloaded update row opened and closed the dialog");
+      record(
+        "settings",
+        "Settings Downloaded update row opened and closed the dialog",
+      );
 
       // 3. Post-update dialog
       await invoke(page, "settings:set", SEEN_KEY, "0.0.1");
@@ -149,7 +181,9 @@ try {
       await page.reload();
       const installed = dialogTitle(packageVersion);
       await installed.waitFor();
-      await installed.getByText(`You are now on version ${packageVersion}.`).waitFor();
+      await installed
+        .getByText(`You are now on version ${packageVersion}.`)
+        .waitFor();
       const dialogText = await installed.innerText();
       for (const section of currentNotes.sections) {
         if (section.heading) {
@@ -161,10 +195,16 @@ try {
           if (block.type === "list") {
             for (const item of block.items) {
               const itemText = inlineToText(item.inline);
-              assert(dialogText.includes(itemText), `Dialog is missing item: ${itemText}`);
+              assert(
+                dialogText.includes(itemText),
+                `Dialog is missing item: ${itemText}`,
+              );
               for (const child of item.children) {
                 const childText = inlineToText(child.inline);
-                assert(dialogText.includes(childText), `Dialog is missing item: ${childText}`);
+                assert(
+                  dialogText.includes(childText),
+                  `Dialog is missing item: ${childText}`,
+                );
               }
             }
           }
@@ -176,9 +216,14 @@ try {
         "Dialog item count differs from CHANGELOG",
       );
       for (const item of earlierOnlyItems) {
-        assert(!dialogText.includes(item), `Dialog leaked earlier entry: ${item}`);
+        assert(
+          !dialogText.includes(item),
+          `Dialog leaked earlier entry: ${item}`,
+        );
       }
-      await installed.getByRole("button", { name: "Got it", exact: true }).click();
+      await installed
+        .getByRole("button", { name: "Got it", exact: true })
+        .click();
       await installed.waitFor({ state: "hidden" });
       dialogExpected = false;
       await page.waitForFunction(
@@ -190,11 +235,18 @@ try {
       await page.reload();
       await page.getByRole("link", { name: "Settings", exact: true }).waitFor();
       await noDialog();
-      record("post-update", "Dialog matched CHANGELOG, was acknowledged, and stayed dismissed");
+      record(
+        "post-update",
+        "Dialog matched CHANGELOG, was acknowledged, and stayed dismissed",
+      );
 
       // 4. Gating
       await watchDialog();
-      assert.deepEqual(dialogAppeared, [], "Dialog appeared outside expected steps");
+      assert.deepEqual(
+        dialogAppeared,
+        [],
+        "Dialog appeared outside expected steps",
+      );
       await page.screenshot({ path: `${artifacts}/final.png` });
     },
   });

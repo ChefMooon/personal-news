@@ -16,7 +16,10 @@ export function subscribeToYouTubeUpdated(
   listeners.add(listener);
 
   if (!unsubscribeFromIpc) {
-    unsubscribeFromIpc = window.api.on(IPC.YOUTUBE_UPDATED, dispatchYouTubeUpdated);
+    unsubscribeFromIpc = window.api.on(
+      IPC.YOUTUBE_UPDATED,
+      dispatchYouTubeUpdated,
+    );
   }
 
   return () => {

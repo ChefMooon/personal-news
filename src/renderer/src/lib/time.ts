@@ -1,4 +1,7 @@
-export function formatRelativeTime(unixTs: number, nowMilliseconds = Date.now()): string {
+export function formatRelativeTime(
+  unixTs: number,
+  nowMilliseconds = Date.now(),
+): string {
   const now = Math.floor(nowMilliseconds / 1000);
   const diff = now - unixTs;
 

@@ -493,12 +493,17 @@ function YouTubePageContent(): React.ReactElement {
 
   const syncButton = useSyncButton({
     keys: ["youtube"],
-    start: () => window.api.invoke(IPC.YOUTUBE_POLL_NOW) as Promise<IpcMutationResult & SyncCancelFields>,
+    start: () =>
+      window.api.invoke(IPC.YOUTUBE_POLL_NOW) as Promise<
+        IpcMutationResult & SyncCancelFields
+      >,
     onSettled: async (result) => {
       try {
         if (result.cancelled) {
           await refetch();
-          toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
+          toast.info(
+            formatStoppedNote(result.progress ?? { completed: 0, total: 0 }),
+          );
         } else if (!result.ok) {
           toast.error(result.error ?? "YouTube sync failed.");
         } else {
@@ -506,7 +511,9 @@ function YouTubePageContent(): React.ReactElement {
           toast.success("YouTube sync complete.");
         }
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "YouTube sync failed.");
+        toast.error(
+          err instanceof Error ? err.message : "YouTube sync failed.",
+        );
       }
     },
   });

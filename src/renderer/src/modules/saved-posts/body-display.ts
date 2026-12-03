@@ -18,9 +18,13 @@ export function tokenizeSavedPostBody(body: string): BodyToken[] {
     const prefix = piece.match(/^[([\{"']+/)?.[0] ?? "";
     const withoutPrefix = prefix ? piece.slice(prefix.length) : piece;
     const suffix = withoutPrefix.match(/[)\]}"']*$/)?.[0] ?? "";
-    const withoutWrapper = suffix ? withoutPrefix.slice(0, -suffix.length) : withoutPrefix;
+    const withoutWrapper = suffix
+      ? withoutPrefix.slice(0, -suffix.length)
+      : withoutPrefix;
     const punctuation = withoutWrapper.match(TRAILING_PUNCTUATION)?.[0] ?? "";
-    const candidate = punctuation ? withoutWrapper.slice(0, -punctuation.length) : withoutWrapper;
+    const candidate = punctuation
+      ? withoutWrapper.slice(0, -punctuation.length)
+      : withoutWrapper;
     const trailing = punctuation + suffix;
     if (PHOTO_TOKEN.test(candidate)) {
       if (prefix) tokens.push({ type: "text", value: prefix });
@@ -30,9 +34,13 @@ export function tokenizeSavedPostBody(body: string): BodyToken[] {
     }
 
     try {
-      if (!/^https?:\/\//i.test(candidate)) throw new Error("Unsupported URL scheme");
+      if (!/^https?:\/\//i.test(candidate))
+        throw new Error("Unsupported URL scheme");
       const parsed = new URL(candidate);
-      if ((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname) {
+      if (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        parsed.hostname
+      ) {
         if (prefix) tokens.push({ type: "text", value: prefix });
         tokens.push({ type: "url", value: candidate });
         if (trailing) tokens.push({ type: "text", value: trailing });

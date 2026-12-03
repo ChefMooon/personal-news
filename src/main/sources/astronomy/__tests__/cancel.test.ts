@@ -13,7 +13,9 @@ vi.mock("../../../settings/store", () => ({
 }));
 vi.mock("../../../dev-test-data", () => ({ isDevTestDataActive: () => false }));
 vi.mock("../../../harness-mode", () => ({ isElectronHarnessRun: () => true }));
-vi.mock("../calculator", () => ({ calculateGroupsForLocation: state.calculate }));
+vi.mock("../calculator", () => ({
+  calculateGroupsForLocation: state.calculate,
+}));
 
 import { syncRegistry } from "../../../sync/registry";
 import { AstronomyModule, triggerAstronomyRefresh } from "../index";
@@ -43,9 +45,9 @@ function createDatabase(): Database.Database {
   );
   for (let i = 1; i <= 3; i += 1) {
     insertLocation.run(`loc${i}`, `Location ${i}`, i, i, i);
-    database.prepare("INSERT INTO astronomy_cache VALUES (?, ?, 'prior', 10, 20)").run(
-      `loc${i}`, `old-payload-${i}`,
-    );
+    database
+      .prepare("INSERT INTO astronomy_cache VALUES (?, ?, 'prior', 10, 20)")
+      .run(`loc${i}`, `old-payload-${i}`);
   }
   return database;
 }
@@ -78,18 +80,42 @@ describe("Astronomy refresh cancellation", () => {
         events: { status: "unavailable", data: [] },
       };
     });
-    const before = db.prepare("SELECT * FROM astronomy_cache WHERE location_id != 'loc1' ORDER BY location_id").all();
+    const before = db
+      .prepare(
+        "SELECT * FROM astronomy_cache WHERE location_id != 'loc1' ORDER BY location_id",
+      )
+      .all();
 
     const outcome = await triggerAstronomyRefresh();
 
-    expect(outcome).toMatchObject({ ok: true, error: null, refreshedCount: 1, cancelled: true, progress: { total: 3, completed: 1 } });
-    expect(db.prepare("SELECT payload_json FROM astronomy_cache WHERE location_id = 'loc1'").get()).not.toEqual({ payload_json: "old-payload-1" });
-    expect(db.prepare("SELECT * FROM astronomy_cache WHERE location_id != 'loc1' ORDER BY location_id").all()).toEqual(before);
+    expect(outcome).toMatchObject({
+      ok: true,
+      error: null,
+      refreshedCount: 1,
+      cancelled: true,
+      progress: { total: 3, completed: 1 },
+    });
+    expect(
+      db
+        .prepare(
+          "SELECT payload_json FROM astronomy_cache WHERE location_id = 'loc1'",
+        )
+        .get(),
+    ).not.toEqual({ payload_json: "old-payload-1" });
+    expect(
+      db
+        .prepare(
+          "SELECT * FROM astronomy_cache WHERE location_id != 'loc1' ORDER BY location_id",
+        )
+        .all(),
+    ).toEqual(before);
     expect(state.calculate).toHaveBeenCalledTimes(1);
   });
 
   it("returns an error for an unexpected rejected location task", async () => {
-    db.exec("ALTER TABLE weather_cache RENAME COLUMN current_json TO current_old");
+    db.exec(
+      "ALTER TABLE weather_cache RENAME COLUMN current_json TO current_old",
+    );
 
     const outcome = await triggerAstronomyRefresh("loc1");
 

@@ -475,9 +475,7 @@ export default function Dashboard(): React.ReactElement {
     const sportsWidgetInstanceIds = Object.values(
       activeView.layout.widget_instances,
     )
-      .filter(
-        (instance) => instance.moduleId === "sports",
-      )
+      .filter((instance) => instance.moduleId === "sports")
       .map((instance) => instance.instanceId);
 
     if (sportsWidgetInstanceIds.length === 0) {
@@ -714,16 +712,20 @@ export default function Dashboard(): React.ReactElement {
 
   function handleMoveUp(instanceId: string): void {
     setActiveLayout((currentLayout) =>
-      applyToVisibleWidgets(currentLayout, hiddenFeatureInstanceIds, (visible) =>
-        moveWidget(visible, instanceId, "up"),
+      applyToVisibleWidgets(
+        currentLayout,
+        hiddenFeatureInstanceIds,
+        (visible) => moveWidget(visible, instanceId, "up"),
       ),
     );
   }
 
   function handleMoveDown(instanceId: string): void {
     setActiveLayout((currentLayout) =>
-      applyToVisibleWidgets(currentLayout, hiddenFeatureInstanceIds, (visible) =>
-        moveWidget(visible, instanceId, "down"),
+      applyToVisibleWidgets(
+        currentLayout,
+        hiddenFeatureInstanceIds,
+        (visible) => moveWidget(visible, instanceId, "down"),
       ),
     );
   }
@@ -954,7 +956,6 @@ export default function Dashboard(): React.ReactElement {
                   </TabsList>
                 </ScrollArea>
               </Tabs>
-
             </div>
           </div>
 
@@ -1167,9 +1168,7 @@ export default function Dashboard(): React.ReactElement {
                 setShowAddModal(true);
               }}
               onEditDashboard={() => setDashboardDialogMode("edit")}
-              onDuplicateDashboard={() =>
-                duplicateDashboardView(activeView.id)
-              }
+              onDuplicateDashboard={() => duplicateDashboardView(activeView.id)}
               onMoveDashboardLeft={() =>
                 moveDashboardView(activeView.id, "left")
               }

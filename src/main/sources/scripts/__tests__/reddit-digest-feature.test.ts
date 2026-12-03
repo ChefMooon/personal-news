@@ -93,10 +93,7 @@ function createDatabase(): Database.Database {
   return db;
 }
 
-function addBundledScript(
-  db: Database.Database,
-  enabled: number,
-): number {
+function addBundledScript(db: Database.Database, enabled: number): number {
   const result = db
     .prepare(
       `INSERT INTO scripts
@@ -194,7 +191,9 @@ describe("Reddit Digest feature enablement", () => {
     expect(
       db.prepare("SELECT enabled FROM scripts WHERE id = ?").get(scriptId),
     ).toEqual({ enabled: 1 });
-    expect(state.settings.has("reddit_digest_script_auto_disabled")).toBe(false);
+    expect(state.settings.has("reddit_digest_script_auto_disabled")).toBe(
+      false,
+    );
     expect(state.cronSchedule).toHaveBeenCalledTimes(1);
   });
 

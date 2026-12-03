@@ -29,9 +29,11 @@ export function StaleWarning({
   const duplicateCount = summary?.duplicateCount ?? 0;
   if (!isStale && !hasFailures && duplicateCount === 0) return null;
 
-  const lastSyncText = lastPolledAt
-    ? <RelativeTime unixTimestamp={lastPolledAt} />
-    : "never";
+  const lastSyncText = lastPolledAt ? (
+    <RelativeTime unixTimestamp={lastPolledAt} />
+  ) : (
+    "never"
+  );
 
   return (
     <div className="flex items-center gap-3 rounded-md border border-amber-600/50 bg-amber-600/10 dark:border-amber-400/50 dark:bg-amber-400/10 px-4 py-3 mb-4">

@@ -31,11 +31,17 @@ async function openPage(theme, width = 1280) {
   await page.evaluate((selectedTheme) => {
     document.documentElement.dataset.theme = selectedTheme;
     window.updateToastCapture = {
-      status: { state: "idle", supported: true, currentVersion: "99.1.0", downloadedReady: false },
+      status: {
+        state: "idle",
+        supported: true,
+        currentVersion: "99.1.0",
+        downloadedReady: false,
+      },
     };
     const originalInvoke = window.api.invoke.bind(window.api);
     window.api.invoke = (channel, ...args) => {
-      if (channel === "updates:getStatus") return Promise.resolve(window.updateToastCapture.status);
+      if (channel === "updates:getStatus")
+        return Promise.resolve(window.updateToastCapture.status);
       if (channel === "updates:installUpdate") {
         const requested = {
           ...window.updateToastCapture.status,
@@ -65,7 +71,9 @@ async function getToast(page, kind, { expectedLink = kind === "ready" } = {}) {
   const card = page.locator(`[data-update-toast="${kind}"]`);
   await card.waitFor({ state: "visible" });
   await page.waitForFunction((selector) => {
-    const node = document.querySelector(selector)?.closest("[data-sonner-toast]");
+    const node = document
+      .querySelector(selector)
+      ?.closest("[data-sonner-toast]");
     return node?.getAttribute("data-mounted") === "true";
   }, `[data-update-toast="${kind}"]`);
   await waitForSettled(page, card);
@@ -74,23 +82,47 @@ async function getToast(page, kind, { expectedLink = kind === "ready" } = {}) {
     ["description", "[data-update-toast-description='true']"],
     ["icon", "[data-update-toast-icon='true']"],
   ]) {
-    assert(await card.locator(selector).count() === 1, `${kind} toast is missing its ${name} node`);
+    assert(
+      (await card.locator(selector).count()) === 1,
+      `${kind} toast is missing its ${name} node`,
+    );
   }
-  assert(await card.getByRole("button", { name: "Install and restart" }).count() === (kind === "ready" ? 1 : 0), `${kind} toast has an unexpected install action`);
-  assert(await card.getByRole("button", { name: "See what's new" }).count() === (expectedLink ? 1 : 0), `${kind} toast has an unexpected release-notes link`);
+  assert(
+    (await card
+      .getByRole("button", { name: "Install and restart" })
+      .count()) === (kind === "ready" ? 1 : 0),
+    `${kind} toast has an unexpected install action`,
+  );
+  assert(
+    (await card.getByRole("button", { name: "See what's new" }).count()) ===
+      (expectedLink ? 1 : 0),
+    `${kind} toast has an unexpected release-notes link`,
+  );
   const listItem = card.locator("xpath=ancestor::*[@data-sonner-toast][1]");
   return { card, listItem };
 }
 
 async function waitForSettled(page, locator) {
-  await page.waitForFunction((element) => {
-    if (!element?.isConnected) return false;
-    const activeFiniteAnimations = element.getAnimations({ subtree: true }).filter((animation) =>
-      Number.isFinite(animation.effect?.getComputedTiming().endTime) && animation.playState === "running",
-    );
-    return activeFiniteAnimations.length === 0;
-  }, await locator.elementHandle());
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.waitForFunction(
+    (element) => {
+      if (!element?.isConnected) return false;
+      const activeFiniteAnimations = element
+        .getAnimations({ subtree: true })
+        .filter(
+          (animation) =>
+            Number.isFinite(animation.effect?.getComputedTiming().endTime) &&
+            animation.playState === "running",
+        );
+      return activeFiniteAnimations.length === 0;
+    },
+    await locator.elementHandle(),
+  );
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
 }
 
 async function screenshotToast(page, listItem, filename) {
@@ -117,10 +149,23 @@ async function screenshotStack(page, listItems, filename) {
   const padding = 24;
   const x = Math.max(0, Math.min(...bounds.map((box) => box.x)) - padding);
   const y = Math.max(0, Math.min(...bounds.map((box) => box.y)) - padding);
-  const right = Math.min(...[viewport.width, Math.max(...bounds.map((box) => box.x + box.width)) + padding]);
-  const bottom = Math.min(...[viewport.height, Math.max(...bounds.map((box) => box.y + box.height)) + padding]);
+  const right = Math.min(
+    ...[
+      viewport.width,
+      Math.max(...bounds.map((box) => box.x + box.width)) + padding,
+    ],
+  );
+  const bottom = Math.min(
+    ...[
+      viewport.height,
+      Math.max(...bounds.map((box) => box.y + box.height)) + padding,
+    ],
+  );
   const output = path.join(artifactDir, filename);
-  await page.screenshot({ path: output, clip: { x, y, width: right - x, height: bottom - y } });
+  await page.screenshot({
+    path: output,
+    clip: { x, y, width: right - x, height: bottom - y },
+  });
   captures.push(output);
 }
 
@@ -144,20 +189,35 @@ function luminance([r, g, b]) {
 }
 
 function ratio(foreground, background) {
-  const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  const values = [luminance(foreground), luminance(background)].sort(
+    (a, b) => b - a,
+  );
   return Number(((values[0] + 0.05) / (values[1] + 0.05)).toFixed(2));
 }
 
 async function assertContrast(page, theme, kind, card) {
   const colors = await card.evaluate((element) => {
     const title = element.querySelector("[data-update-toast-title='true']");
-    const body = element.querySelector("[data-update-toast-description='true']");
-    const link = [...element.querySelectorAll("button")].find((button) => button.textContent?.includes("See what's new"));
-    const action = [...element.querySelectorAll("button")].find((button) => button.textContent?.includes("Install and restart"));
+    const body = element.querySelector(
+      "[data-update-toast-description='true']",
+    );
+    const link = [...element.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("See what's new"),
+    );
+    const action = [...element.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("Install and restart"),
+    );
     const iconTile = element.querySelector("[data-update-toast-icon='true']");
-    const read = (node) => node && ({ foreground: getComputedStyle(node).color, background: getComputedStyle(node).backgroundColor });
+    const read = (node) =>
+      node && {
+        foreground: getComputedStyle(node).color,
+        background: getComputedStyle(node).backgroundColor,
+      };
     return {
-      title: title && { ...read(title), background: getComputedStyle(element).backgroundColor },
+      title: title && {
+        ...read(title),
+        background: getComputedStyle(element).backgroundColor,
+      },
       body: read(body),
       link: read(link),
       action: read(action),
@@ -168,17 +228,33 @@ async function assertContrast(page, theme, kind, card) {
   const pairs = [];
   for (const [name, pair, min, required] of [
     ["title", colors.title, 4.5, true],
-    ["body", colors.body && { ...colors.body, background: colors.card }, 4.5, true],
-    ["link", colors.link && { ...colors.link, background: colors.card }, 4.5, kind === "ready"],
+    [
+      "body",
+      colors.body && { ...colors.body, background: colors.card },
+      4.5,
+      true,
+    ],
+    [
+      "link",
+      colors.link && { ...colors.link, background: colors.card },
+      4.5,
+      kind === "ready",
+    ],
     ["button", colors.action, 4.5, kind === "ready"],
     ["icon", colors.icon, 3, true],
   ]) {
-    assert(pair || !required, `${theme}/${kind} toast is missing the required ${name} contrast target`);
+    assert(
+      pair || !required,
+      `${theme}/${kind} toast is missing the required ${name} contrast target`,
+    );
     if (!pair) continue;
     const foreground = await pixelColor(page, pair.foreground);
     const background = await pixelColor(page, pair.background);
     const value = ratio(foreground, background);
-    assert(value >= min, `${theme}/${kind} ${name} contrast ${value}:1 is below ${min}:1`);
+    assert(
+      value >= min,
+      `${theme}/${kind} ${name} contrast ${value}:1 is below ${min}:1`,
+    );
     pairs.push({ name, ratio: value, minimum: min });
   }
   contrastResults.push({ theme, kind, pairs });
@@ -195,8 +271,15 @@ async function assertTooltipContrast(page, theme, kind) {
   const foreground = await pixelColor(page, colors.foreground);
   const background = await pixelColor(page, colors.background);
   const value = ratio(foreground, background);
-  assert(value >= 4.5, `${theme}/${kind} tooltip text contrast ${value}:1 is below 4.5:1`);
-  contrastResults.push({ theme, kind, pairs: [{ name: "tooltip", ratio: value, minimum: 4.5 }] });
+  assert(
+    value >= 4.5,
+    `${theme}/${kind} tooltip text contrast ${value}:1 is below 4.5:1`,
+  );
+  contrastResults.push({
+    theme,
+    kind,
+    pairs: [{ name: "tooltip", ratio: value, minimum: 4.5 }],
+  });
 }
 
 async function captureKind(theme, kind, status, expectedText) {
@@ -206,14 +289,19 @@ async function captureKind(theme, kind, status, expectedText) {
     const { card, listItem } = await getToast(page, kind);
     if (expectedText) await card.getByText(expectedText).waitFor();
     await assertContrast(page, theme, kind, card);
-    const closeButton = card.getByRole("button", { name: "Close notification" });
+    const closeButton = card.getByRole("button", {
+      name: "Close notification",
+    });
     await closeButton.focus();
     await assertTooltipContrast(page, theme, kind);
     await closeButton.evaluate((element) => element.blur());
     await page.getByRole("tooltip").waitFor({ state: "hidden" });
     await waitForSettled(page, card);
     await screenshotToast(page, listItem, `${theme}-${kind}.png`);
-    assert(errors.length === 0, `${theme}/${kind} page errors: ${errors.join("; ")}`);
+    assert(
+      errors.length === 0,
+      `${theme}/${kind} page errors: ${errors.join("; ")}`,
+    );
   } finally {
     await context.close();
   }
@@ -225,26 +313,104 @@ try {
   browser = await chromium.launch({ headless: true });
 
   const cases = [
-    ["available", { state: "available", operationOrigin: "manual", version: "99.1.0", message: "available" }, "Update 99.1.0 is available."],
-    ["ready", { state: "downloaded", downloadedReady: true, version: "99.1.0", downloadedReleaseNotes: { sections: [{ heading: "Highlights", blocks: [{ type: "paragraph", inline: [{ type: "text", value: "Release notes are available." }] }] }] } }, "Update 99.1.0 is ready."],
-    ["up-to-date", { state: "not-available", operationOrigin: "manual", currentVersion: "99.1.0", message: "latest" }, "You are already on the latest version."],
-    ["error", { state: "error", message: "The update server returned an unexpected response. Please try again." }, "Update error"],
+    [
+      "available",
+      {
+        state: "available",
+        operationOrigin: "manual",
+        version: "99.1.0",
+        message: "available",
+      },
+      "Update 99.1.0 is available.",
+    ],
+    [
+      "ready",
+      {
+        state: "downloaded",
+        downloadedReady: true,
+        version: "99.1.0",
+        downloadedReleaseNotes: {
+          sections: [
+            {
+              heading: "Highlights",
+              blocks: [
+                {
+                  type: "paragraph",
+                  inline: [
+                    { type: "text", value: "Release notes are available." },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      "Update 99.1.0 is ready.",
+    ],
+    [
+      "up-to-date",
+      {
+        state: "not-available",
+        operationOrigin: "manual",
+        currentVersion: "99.1.0",
+        message: "latest",
+      },
+      "You are already on the latest version.",
+    ],
+    [
+      "error",
+      {
+        state: "error",
+        message:
+          "The update server returned an unexpected response. Please try again.",
+      },
+      "Update error",
+    ],
   ];
   for (const theme of ["dark", "light"]) {
-    for (const [kind, state, text] of cases) await captureKind(theme, kind, state, text);
+    for (const [kind, state, text] of cases)
+      await captureKind(theme, kind, state, text);
   }
 
   for (const theme of ["dark", "light"]) {
     const { context, page, errors } = await openPage(theme);
     try {
-      await emit(page, { state: "downloaded", downloadedReady: true, version: "99.1.0", downloadedReleaseNotes: { sections: [{ heading: "Highlights", blocks: [{ type: "paragraph", inline: [{ type: "text", value: "Release notes are available." }] }] }] } });
+      await emit(page, {
+        state: "downloaded",
+        downloadedReady: true,
+        version: "99.1.0",
+        downloadedReleaseNotes: {
+          sections: [
+            {
+              heading: "Highlights",
+              blocks: [
+                {
+                  type: "paragraph",
+                  inline: [
+                    { type: "text", value: "Release notes are available." },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
       const { card, listItem } = await getToast(page, "ready");
       await card.getByRole("button", { name: "Install and restart" }).click();
       const requested = await getToast(page, "install-requested");
-      await requested.card.getByText("Install and restart requested.").waitFor();
+      await requested.card
+        .getByText("Install and restart requested.")
+        .waitFor();
       await assertContrast(page, theme, "install-requested", requested.card);
-      await screenshotToast(page, requested.listItem, `${theme}-install-requested.png`);
-      assert(errors.length === 0, `${theme}/install-requested page errors: ${errors.join("; ")}`);
+      await screenshotToast(
+        page,
+        requested.listItem,
+        `${theme}-install-requested.png`,
+      );
+      assert(
+        errors.length === 0,
+        `${theme}/install-requested page errors: ${errors.join("; ")}`,
+      );
       // Keep the ready toast visible until the install request has visibly replaced it.
       await listItem.waitFor({ state: "hidden" });
     } finally {
@@ -255,13 +421,37 @@ try {
   {
     const { context, page, errors } = await openPage("dark", 360);
     try {
-      await emit(page, { state: "downloaded", downloadedReady: true, version: "99.1.0", downloadedReleaseNotes: { sections: [{ heading: "Highlights", blocks: [{ type: "paragraph", inline: [{ type: "text", value: "Release notes are available." }] }] }] } });
+      await emit(page, {
+        state: "downloaded",
+        downloadedReady: true,
+        version: "99.1.0",
+        downloadedReleaseNotes: {
+          sections: [
+            {
+              heading: "Highlights",
+              blocks: [
+                {
+                  type: "paragraph",
+                  inline: [
+                    { type: "text", value: "Release notes are available." },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
       const { card, listItem } = await getToast(page, "ready");
       await assertContrast(page, "dark", "ready-narrow", card);
       const bounds = await card.boundingBox();
-      assert(bounds && bounds.width <= 336, `360px viewport toast width ${bounds?.width ?? "missing"} exceeds 336px`);
+      assert(
+        bounds && bounds.width <= 336,
+        `360px viewport toast width ${bounds?.width ?? "missing"} exceeds 336px`,
+      );
       await screenshotToast(page, listItem, "dark-ready-narrow.png");
-      const closeButton = card.getByRole("button", { name: "Close notification" });
+      const closeButton = card.getByRole("button", {
+        name: "Close notification",
+      });
       await closeButton.focus();
       await page.getByRole("tooltip").waitFor({ state: "visible" });
       await assertTooltipContrast(page, "dark", "ready-narrow");
@@ -269,11 +459,21 @@ try {
       await page.getByRole("tooltip").waitFor({ state: "hidden" });
       await listItem.focus();
       await page.keyboard.press("Tab");
-      const installButton = card.getByRole("button", { name: "Install and restart" });
-      assert(await installButton.evaluate((element) => document.activeElement === element), "dark/ready-focus Install button did not receive keyboard focus");
+      const installButton = card.getByRole("button", {
+        name: "Install and restart",
+      });
+      assert(
+        await installButton.evaluate(
+          (element) => document.activeElement === element,
+        ),
+        "dark/ready-focus Install button did not receive keyboard focus",
+      );
       await waitForSettled(page, listItem);
       await screenshotToast(page, listItem, "dark-ready-focus.png");
-      assert(errors.length === 0, `dark narrow page errors: ${errors.join("; ")}`);
+      assert(
+        errors.length === 0,
+        `dark narrow page errors: ${errors.join("; ")}`,
+      );
     } finally {
       await context.close();
     }
@@ -282,22 +482,51 @@ try {
   {
     const { context, page, errors } = await openPage("dark");
     try {
-      await emit(page, { state: "downloaded", downloadedReady: true, version: "99.1.0", releaseNotes: "Release notes are available." });
+      await emit(page, {
+        state: "downloaded",
+        downloadedReady: true,
+        version: "99.1.0",
+        releaseNotes: "Release notes are available.",
+      });
       const ready = await getToast(page, "ready", { expectedLink: false });
-      await emit(page, { state: "error", message: "A second update check failed while the download is ready." });
+      await emit(page, {
+        state: "error",
+        message: "A second update check failed while the download is ready.",
+      });
       const error = await getToast(page, "error");
       await error.listItem.hover();
       await waitForSettled(page, error.listItem);
-      await screenshotStack(page, [ready.listItem, error.listItem], "dark-stacked.png");
-      assert(errors.length === 0, `dark stacked page errors: ${errors.join("; ")}`);
+      await screenshotStack(
+        page,
+        [ready.listItem, error.listItem],
+        "dark-stacked.png",
+      );
+      assert(
+        errors.length === 0,
+        `dark stacked page errors: ${errors.join("; ")}`,
+      );
     } finally {
       await context.close();
     }
   }
 
   const expectedScreenshots = 13;
-  assert(captures.length === expectedScreenshots, `Expected ${expectedScreenshots} screenshots including narrow, focus, install-requested, and stacked captures; captured ${captures.length}`);
-  console.log(JSON.stringify({ result: "passed", outputDirectory: artifactDir, screenshots: captures, contrast: contrastResults }, null, 2));
+  assert(
+    captures.length === expectedScreenshots,
+    `Expected ${expectedScreenshots} screenshots including narrow, focus, install-requested, and stacked captures; captured ${captures.length}`,
+  );
+  console.log(
+    JSON.stringify(
+      {
+        result: "passed",
+        outputDirectory: artifactDir,
+        screenshots: captures,
+        contrast: contrastResults,
+      },
+      null,
+      2,
+    ),
+  );
 } finally {
   await browser?.close();
   await server.close();

@@ -147,12 +147,10 @@ describe("canonical file hashes", () => {
     for (const [relativePath, hash] of expected) {
       const filePath = fileURLToPath(new URL(relativePath, import.meta.url));
       const content = readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
-      expect(createHash("sha256").update(content).digest("hex"), relativePath).toBe(
-        hash,
-      );
+      expect(
+        createHash("sha256").update(content).digest("hex"),
+        relativePath,
+      ).toBe(hash);
     }
   });
 });
-
-
-

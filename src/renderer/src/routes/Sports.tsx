@@ -37,7 +37,11 @@ import {
   getSportLabel,
   type SupportedSport,
 } from "../../../shared/sports";
-import { formatStoppedNote, syncKeysForSports, type SyncCancelFields } from "../../../shared/sync";
+import {
+  formatStoppedNote,
+  syncKeysForSports,
+  type SyncCancelFields,
+} from "../../../shared/sync";
 
 export default function SportsPage(): React.ReactElement {
   const navigate = useNavigate();
@@ -213,8 +217,10 @@ export default function SportsPage(): React.ReactElement {
     start: async () => {
       setUpdating(true);
       try {
-        return await Promise.all(SUPPORTED_SPORTS.map((sport) =>
-          window.api.invoke(IPC.SPORTS_REFRESH, { sport }),
+        return (await Promise.all(
+          SUPPORTED_SPORTS.map((sport) =>
+            window.api.invoke(IPC.SPORTS_REFRESH, { sport }),
+          ),
         )) as Array<IpcMutationResult & SyncCancelFields>;
       } catch (error) {
         setUpdating(false);
@@ -224,10 +230,13 @@ export default function SportsPage(): React.ReactElement {
     onSettled: (results) => {
       const cancelled = results.filter((result) => result.cancelled);
       if (cancelled.length > 0) {
-        const progress = cancelled.reduce((sum, result) => ({
-          completed: sum.completed + (result.progress?.completed ?? 0),
-          total: sum.total + (result.progress?.total ?? 0),
-        }), { completed: 0, total: 0 });
+        const progress = cancelled.reduce(
+          (sum, result) => ({
+            completed: sum.completed + (result.progress?.completed ?? 0),
+            total: sum.total + (result.progress?.total ?? 0),
+          }),
+          { completed: 0, total: 0 },
+        );
         toast.info(formatStoppedNote(progress));
         setUpdating(false);
         return;

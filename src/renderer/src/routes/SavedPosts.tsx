@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { IPC } from "../../../shared/ipc-types";
@@ -77,7 +83,11 @@ function SavedPostBody({ body }: { body: string }): React.ReactElement {
     <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">
       {tokens.map((token, index) => {
         if (token.type === "hidden") {
-          return <span key={index} aria-hidden="true" className="hidden">{token.value}</span>;
+          return (
+            <span key={index} aria-hidden="true" className="hidden">
+              {token.value}
+            </span>
+          );
         }
         if (token.type === "url") {
           return (
@@ -87,9 +97,15 @@ function SavedPostBody({ body }: { body: string }): React.ReactElement {
               className="text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
               aria-label={`Open link: ${token.value}`}
               onClick={() => {
-                window.api.invoke(IPC.SHELL_OPEN_EXTERNAL, token.value).catch((err) => {
-                  toast.error(err instanceof Error ? err.message : "Failed to open link.");
-                });
+                window.api
+                  .invoke(IPC.SHELL_OPEN_EXTERNAL, token.value)
+                  .catch((err) => {
+                    toast.error(
+                      err instanceof Error
+                        ? err.message
+                        : "Failed to open link.",
+                    );
+                  });
               }}
             >
               {token.value}
@@ -157,42 +173,106 @@ function SavedPostInlineNote({
     <div className="mt-1 min-w-0">
       {editing ? (
         <div className="rounded-md border border-input bg-muted/30 p-2 space-y-2">
-          <label className="sr-only" htmlFor={`saved-note-${post.post_id}`}>Note for {post.title}</label>
+          <label className="sr-only" htmlFor={`saved-note-${post.post_id}`}>
+            Note for {post.title}
+          </label>
           <textarea
             ref={textareaRef}
             id={`saved-note-${post.post_id}`}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); closeEditor(); } }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                closeEditor();
+              }
+            }}
             disabled={saving}
             aria-invalid={Boolean(error)}
-            aria-describedby={error ? `saved-note-error-${post.post_id}` : undefined}
+            aria-describedby={
+              error ? `saved-note-error-${post.post_id}` : undefined
+            }
             rows={3}
             className="w-full min-w-0 resize-y rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           />
-          {error && <p id={`saved-note-error-${post.post_id}`} role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p
+              id={`saved-note-error-${post.post_id}`}
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              {error}
+            </p>
+          )}
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void saveNote()} disabled={saving} className="rounded px-2 py-1 text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">{saving ? "Saving…" : "Save note"}</button>
-            <button type="button" onClick={closeEditor} disabled={saving} className="rounded px-2 py-1 text-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">Cancel</button>
-            {saving && <span role="status" aria-live="polite" className="text-sm text-muted-foreground">Saving…</span>}
+            <button
+              type="button"
+              onClick={() => void saveNote()}
+              disabled={saving}
+              className="rounded px-2 py-1 text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              {saving ? "Saving…" : "Save note"}
+            </button>
+            <button
+              type="button"
+              onClick={closeEditor}
+              disabled={saving}
+              className="rounded px-2 py-1 text-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            {saving && (
+              <span
+                role="status"
+                aria-live="polite"
+                className="text-sm text-muted-foreground"
+              >
+                Saving…
+              </span>
+            )}
           </div>
         </div>
       ) : (
-        <div className={post.note ? "flex items-start gap-2 rounded-md bg-muted/40 px-2.5 py-1.5" : ""}>
+        <div
+          className={
+            post.note
+              ? "flex items-start gap-2 rounded-md bg-muted/40 px-2.5 py-1.5"
+              : ""
+          }
+        >
           {post.note ? (
             <p className="flex min-w-0 flex-1 items-start gap-1.5 whitespace-pre-wrap break-words text-xs text-muted-foreground">
-              <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <StickyNote
+                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
               <span className="sr-only">Note: </span>
               <span className="min-w-0">{post.note}</span>
             </p>
           ) : null}
           <Tooltip>
             <TooltipTrigger asChild>
-              <button ref={triggerRef} type="button" onClick={() => { setDraft(post.note ?? ""); setEditing(true); setError(null); }} className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={post.note ? "Edit note" : "Add note"}>
-                {post.note ? <PencilLine className="h-3.5 w-3.5" /> : "Add note"}
+              <button
+                ref={triggerRef}
+                type="button"
+                onClick={() => {
+                  setDraft(post.note ?? "");
+                  setEditing(true);
+                  setError(null);
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={post.note ? "Edit note" : "Add note"}
+              >
+                {post.note ? (
+                  <PencilLine className="h-3.5 w-3.5" />
+                ) : (
+                  "Add note"
+                )}
               </button>
             </TooltipTrigger>
-            <TooltipContent>{post.note ? "Edit note" : "Add note"}</TooltipContent>
+            <TooltipContent>
+              {post.note ? "Edit note" : "Add note"}
+            </TooltipContent>
           </Tooltip>
         </div>
       )}
@@ -555,13 +635,16 @@ function SavedPostsContent(): React.ReactElement {
 
   const syncButton = useSyncButton({
     keys: ["saved_posts"],
-    start: () => window.api.invoke(IPC.REDDIT_POLL_NTFY) as Promise<SyncCancelFields>,
+    start: () =>
+      window.api.invoke(IPC.REDDIT_POLL_NTFY) as Promise<SyncCancelFields>,
     onSettled: async (result) => {
       try {
         await refetch();
         staleness.refetch();
         if (result.cancelled) {
-          toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
+          toast.info(
+            formatStoppedNote(result.progress ?? { completed: 0, total: 0 }),
+          );
           return;
         }
         setSelectedPostIds(new Set());
@@ -657,7 +740,11 @@ function SavedPostsContent(): React.ReactElement {
       selectedPosts.map((post) => {
         const url =
           post.source === "reddit"
-            ? toRedditPostUrl(post.metadata_status === "link_only" ? post.url : post.permalink)
+            ? toRedditPostUrl(
+                post.metadata_status === "link_only"
+                  ? post.url
+                  : post.permalink,
+              )
             : post.url;
         return window.api.invoke(IPC.SHELL_OPEN_EXTERNAL, url);
       }),
@@ -975,7 +1062,11 @@ function SavedPostsContent(): React.ReactElement {
                 onPeekPost={(currentPost) => {
                   const url =
                     currentPost.source === "reddit"
-                      ? toRedditPostUrl(currentPost.metadata_status === "link_only" ? currentPost.url : currentPost.permalink)
+                      ? toRedditPostUrl(
+                          currentPost.metadata_status === "link_only"
+                            ? currentPost.url
+                            : currentPost.permalink,
+                        )
                       : currentPost.url;
                   window.api
                     .invoke(IPC.SHELL_OPEN_EXTERNAL, url)
@@ -993,7 +1084,11 @@ function SavedPostsContent(): React.ReactElement {
                   }
                   const url =
                     currentPost.source === "reddit"
-                      ? toRedditPostUrl(currentPost.metadata_status === "link_only" ? currentPost.url : currentPost.permalink)
+                      ? toRedditPostUrl(
+                          currentPost.metadata_status === "link_only"
+                            ? currentPost.url
+                            : currentPost.permalink,
+                        )
                       : currentPost.url;
                   window.api
                     .invoke(IPC.SHELL_OPEN_EXTERNAL, url)
@@ -1015,7 +1110,10 @@ function SavedPostsContent(): React.ReactElement {
                     className={`flex items-start gap-3 py-3 px-3 rounded-md border-b last:border-0 ${selectedPostIds.has(post.post_id) ? "bg-primary/10" : post.viewed_at ? "bg-muted/20 hover:bg-muted/40" : "hover:bg-muted/50"}`}
                     onContextMenu={onContextMenu}
                   >
-                    <label className="mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center" aria-label={`Select post: ${post.title}`}>
+                    <label
+                      className="mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center"
+                      aria-label={`Select post: ${post.title}`}
+                    >
                       <input
                         type="checkbox"
                         className="h-4 w-4 cursor-pointer rounded border-input bg-background accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -1023,7 +1121,8 @@ function SavedPostsContent(): React.ReactElement {
                         onChange={() => {
                           setSelectedPostIds((prev) => {
                             const next = new Set(prev);
-                            if (next.has(post.post_id)) next.delete(post.post_id);
+                            if (next.has(post.post_id))
+                              next.delete(post.post_id);
                             else next.add(post.post_id);
                             return next;
                           });
@@ -1045,7 +1144,12 @@ function SavedPostsContent(): React.ReactElement {
                           </Badge>
                         )}
                         {post.metadata_status === "link_only" && (
-                          <Badge variant="secondary" className="text-xs shrink-0">Link only · metadata unavailable</Badge>
+                          <Badge
+                            variant="secondary"
+                            className="text-xs shrink-0"
+                          >
+                            Link only · metadata unavailable
+                          </Badge>
                         )}
                         {post.author && (
                           <span className="text-xs text-muted-foreground">
@@ -1074,7 +1178,11 @@ function SavedPostsContent(): React.ReactElement {
                           }
                           const url =
                             post.source === "reddit"
-                              ? toRedditPostUrl(post.metadata_status === "link_only" ? post.url : post.permalink)
+                              ? toRedditPostUrl(
+                                  post.metadata_status === "link_only"
+                                    ? post.url
+                                    : post.permalink,
+                                )
                               : post.url;
                           window.api
                             .invoke(IPC.SHELL_OPEN_EXTERNAL, url)
@@ -1094,7 +1202,10 @@ function SavedPostsContent(): React.ReactElement {
                         {post.title}
                       </button>
                       {post.body && <SavedPostBody body={post.body} />}
-                      <SavedPostInlineNote post={post} onUpdate={handleSavedPostMutation} />
+                      <SavedPostInlineNote
+                        post={post}
+                        onUpdate={handleSavedPostMutation}
+                      />
                       <div className="mt-1.5">
                         <PostTagEditor
                           post={post}

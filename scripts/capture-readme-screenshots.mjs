@@ -40,7 +40,9 @@ try {
   await server.listen();
   const { port } = server.httpServer.address();
   const presets = await server.ssrLoadModule(
-    path.join(root, "src/main/dev-test-data/definitions/dashboard-presets.ts").replaceAll("\\", "/"),
+    path
+      .join(root, "src/main/dev-test-data/definitions/dashboard-presets.ts")
+      .replaceAll("\\", "/"),
   );
   const { normalizeWidgetLayout } = await server.ssrLoadModule(
     path.join(root, "src/shared/dashboard-grid.ts").replaceAll("\\", "/"),
@@ -50,10 +52,17 @@ try {
   const geometry = {};
   const order = [];
   for (const item of SHOWCASE_LAYOUT) {
-    const preset = presets.DASHBOARD_FIXTURE_PRESETS.find((p) => p.moduleId === item.moduleId);
+    const preset = presets.DASHBOARD_FIXTURE_PRESETS.find(
+      (p) => p.moduleId === item.moduleId,
+    );
     const id = presets.fixtureWidgetId(item.moduleId, item.size);
     order.push(id);
-    instances[id] = { instanceId: id, moduleId: item.moduleId, label: preset.name, size: item.size };
+    instances[id] = {
+      instanceId: id,
+      moduleId: item.moduleId,
+      label: preset.name,
+      size: item.size,
+    };
     geometry[id] = { x: item.x, y: item.y, w: 1, h: 1 };
   }
   const layout = normalizeWidgetLayout({
@@ -66,14 +75,25 @@ try {
   const scenario = {
     dashboardViewsOverride: {
       view_order: ["readme_showcase"],
-      views: { readme_showcase: { id: "readme_showcase", name: "Dashboard", icon: "layout", layout } },
+      views: {
+        readme_showcase: {
+          id: "readme_showcase",
+          name: "Dashboard",
+          icon: "layout",
+          layout,
+        },
+      },
     },
   };
 
   await mkdir(outputDir, { recursive: true });
   browser = await chromium.launch({ headless: true });
   if (process.argv.includes("--features")) {
-    const context = await browser.newContext({ colorScheme: "light", viewport: VIEWPORT, deviceScaleFactor: 1 });
+    const context = await browser.newContext({
+      colorScheme: "light",
+      viewport: VIEWPORT,
+      deviceScaleFactor: 1,
+    });
     // Override only the mocked browser API; these examples never reach Electron.
     await context.route("**/__renderer-browser/init.js", async (route) => {
       // The fixture factory runs in Vite's process, so freeze its clock too.
@@ -87,10 +107,40 @@ try {
       }
       const script = await response.text();
       const examples = [
-        { id: 1, name: "Morning briefing", description: "Collect a local summary for the day.", file_path: "C:\\Scripts\\morning_briefing.py", interpreter: "python", args: null, schedule: null, enabled: 1, created_at: 1781524800, started_at: 1781524800, finished_at: 1781524860, exit_code: 0, is_stale: false },
-        { id: 2, name: "Archive highlights", description: "Organize saved highlights into a local archive.", file_path: "C:\\Scripts\\archive_highlights.py", interpreter: "python", args: null, schedule: null, enabled: 0, created_at: 1781524800, started_at: null, finished_at: null, exit_code: null, is_stale: false },
+        {
+          id: 1,
+          name: "Morning briefing",
+          description: "Collect a local summary for the day.",
+          file_path: "C:\\Scripts\\morning_briefing.py",
+          interpreter: "python",
+          args: null,
+          schedule: null,
+          enabled: 1,
+          created_at: 1781524800,
+          started_at: 1781524800,
+          finished_at: 1781524860,
+          exit_code: 0,
+          is_stale: false,
+        },
+        {
+          id: 2,
+          name: "Archive highlights",
+          description: "Organize saved highlights into a local archive.",
+          file_path: "C:\\Scripts\\archive_highlights.py",
+          interpreter: "python",
+          args: null,
+          schedule: null,
+          enabled: 0,
+          created_at: 1781524800,
+          started_at: null,
+          finished_at: null,
+          exit_code: null,
+          is_stale: false,
+        },
       ];
-      await route.fulfill({ response, body: `${script}
+      await route.fulfill({
+        response,
+        body: `${script}
 ;{ const original = window.api.invoke; window.api.invoke = async (channel, ...args) => {
   if (channel === "scripts:getAll") return ${JSON.stringify(examples)};
   const result = await original(channel, ...args);
@@ -102,15 +152,25 @@ try {
     return snapshot;
   }
   return result;
-}; }` });
+}; }`,
+      });
     });
     const page = await context.newPage();
     await page.clock.install({ time: new Date("2026-06-15T12:00:00Z") });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    for (const [name, route] of [["youtube", "/youtube"], ["saved-posts", "/saved-posts"], ["sports", "/sports"], ["astronomy", "/astronomy/details"], ["scripts", "/scripts"]]) {
-      if (process.argv.length > 3 && !process.argv.slice(3).includes(name)) continue;
-      await page.goto(`http://127.0.0.1:${port}${route}`, { waitUntil: "networkidle" });
+    for (const [name, route] of [
+      ["youtube", "/youtube"],
+      ["saved-posts", "/saved-posts"],
+      ["sports", "/sports"],
+      ["astronomy", "/astronomy/details"],
+      ["scripts", "/scripts"],
+    ]) {
+      if (process.argv.length > 3 && !process.argv.slice(3).includes(name))
+        continue;
+      await page.goto(`http://127.0.0.1:${port}${route}`, {
+        waitUntil: "networkidle",
+      });
       await page.locator("main").first().waitFor();
       await page.evaluate(() => document.fonts.ready);
       await page.clock.runFor(2000);
@@ -119,44 +179,68 @@ try {
         if (await skip.isVisible()) await skip.click();
         await page.getByText("Synthetic saved post with notes").waitFor();
       }
-      if (name === "scripts") await page.getByText("Morning briefing").waitFor();
-      if (name === "youtube") await page.getByText("Synthetic video 1", { exact: false }).first().waitFor();
-      if (name === "sports") await page.getByText("Fixture Owls").first().waitFor();
+      if (name === "scripts")
+        await page.getByText("Morning briefing").waitFor();
+      if (name === "youtube")
+        await page
+          .getByText("Synthetic video 1", { exact: false })
+          .first()
+          .waitFor();
+      if (name === "sports")
+        await page.getByText("Fixture Owls").first().waitFor();
       if (name === "astronomy") {
         await page.getByText("MOON DETAILS").waitFor();
       }
-      if (await page.locator('[role="dialog"]').count()) throw new Error(`Unexpected dialog on ${name}`);
-      if (await page.evaluate(() => document.documentElement.dataset.theme) !== "light") throw new Error(`Expected light theme on ${name}`);
-      if (errors.length) throw new Error(`Page errors (${name}): ${errors.join("; ")}`);
-      await page.screenshot({ path: path.join(outputDir, `${name}-light.png`) });
+      if (await page.locator('[role="dialog"]').count())
+        throw new Error(`Unexpected dialog on ${name}`);
+      if (
+        (await page.evaluate(() => document.documentElement.dataset.theme)) !==
+        "light"
+      )
+        throw new Error(`Expected light theme on ${name}`);
+      if (errors.length)
+        throw new Error(`Page errors (${name}): ${errors.join("; ")}`);
+      await page.screenshot({
+        path: path.join(outputDir, `${name}-light.png`),
+      });
       console.log(`Saved ${name}-light.png`);
     }
     await context.close();
-  } else for (const theme of ["light", "dark"]) {
-    const context = await browser.newContext({
-      colorScheme: theme, // the default "system" theme follows this
-      viewport: VIEWPORT,
-      deviceScaleFactor: 1.5,
-    });
-    await context.addInitScript((value) => {
-      sessionStorage.setItem("__rendererBrowserScenario", JSON.stringify(value));
-    }, scenario);
-    const page = await context.newPage();
-    const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle" });
-    await page.locator("[data-dashboard-tab-id]").first().waitFor();
-    const resolved = await page.evaluate(() => document.documentElement.dataset.theme);
-    if (resolved !== theme) throw new Error(`Expected ${theme} theme, got ${resolved}`);
-    // Let widgets finish loading and animating before capture.
-    await page.waitForLoadState("networkidle");
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
-    const file = path.join(outputDir, `dashboard-${theme}.png`);
-    await page.screenshot({ path: file, fullPage: false });
-    if (errors.length) throw new Error(`Page errors (${theme}): ${errors.join("; ")}`);
-    console.log(`Saved ${path.relative(root, file)}`);
-    await context.close();
-  }
+  } else
+    for (const theme of ["light", "dark"]) {
+      const context = await browser.newContext({
+        colorScheme: theme, // the default "system" theme follows this
+        viewport: VIEWPORT,
+        deviceScaleFactor: 1.5,
+      });
+      await context.addInitScript((value) => {
+        sessionStorage.setItem(
+          "__rendererBrowserScenario",
+          JSON.stringify(value),
+        );
+      }, scenario);
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto(`http://127.0.0.1:${port}/`, {
+        waitUntil: "networkidle",
+      });
+      await page.locator("[data-dashboard-tab-id]").first().waitFor();
+      const resolved = await page.evaluate(
+        () => document.documentElement.dataset.theme,
+      );
+      if (resolved !== theme)
+        throw new Error(`Expected ${theme} theme, got ${resolved}`);
+      // Let widgets finish loading and animating before capture.
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
+      const file = path.join(outputDir, `dashboard-${theme}.png`);
+      await page.screenshot({ path: file, fullPage: false });
+      if (errors.length)
+        throw new Error(`Page errors (${theme}): ${errors.join("; ")}`);
+      console.log(`Saved ${path.relative(root, file)}`);
+      await context.close();
+    }
 } finally {
   await browser?.close();
   await server.close();

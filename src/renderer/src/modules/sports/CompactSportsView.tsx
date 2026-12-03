@@ -309,9 +309,7 @@ export function CompactSportsView({
       ),
     }));
   const visibleRestingTeams = featured
-    ? restingTeams.filter(
-        (item) => item.nextGame?.eventId !== featured.eventId,
-      )
+    ? restingTeams.filter((item) => item.nextGame?.eventId !== featured.eventId)
     : restingTeams;
   const secondaryItems = [...secondaryEvents, ...visibleRestingTeams];
   const pageSize = 2;

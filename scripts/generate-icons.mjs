@@ -46,9 +46,7 @@ async function renderPng(svg, size) {
 
 async function main() {
   const svg = await readFile(sourceSvgPath, "utf8");
-  const generatedAssets = new Map([
-    ["favicon.svg", Buffer.from(svg, "utf8")],
-  ]);
+  const generatedAssets = new Map([["favicon.svg", Buffer.from(svg, "utf8")]]);
 
   for (const target of rasterTargets) {
     const png = await renderPng(svg, target.size);

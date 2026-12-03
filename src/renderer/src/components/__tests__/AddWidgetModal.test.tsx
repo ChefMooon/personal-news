@@ -52,7 +52,12 @@ describe("getWidgetPositionOptions", () => {
   it("omits disabled and hidden feature widgets but keeps enabled and non-feature widgets", () => {
     const layout: WidgetLayout = {
       layout_version: 2,
-      widget_order: ["disabled_youtube", "enabled_weather", "legacy", "hidden_sports"],
+      widget_order: [
+        "disabled_youtube",
+        "enabled_weather",
+        "legacy",
+        "hidden_sports",
+      ],
       widget_visibility: {
         disabled_youtube: true,
         enabled_weather: true,

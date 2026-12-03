@@ -16,6 +16,7 @@ module.exports = [
       "dist/**",
       "dist-electron/**",
       "out/**",
+      "artifacts/**",
       ".vite/**",
       "*.db",
       "*.db-shm",
@@ -45,6 +46,7 @@ module.exports = [
       "scripts/check-version-consistency.mjs",
       "scripts/release-prepare.mjs",
       "scripts/verify-release-draft.mjs",
+      "scripts/list-open-drafts.mjs",
       "scripts/wait-for-run.mjs",
       "scripts/release-scripts.test.mjs",
       "scripts/release-notes-markdown.test.mjs",
@@ -67,13 +69,22 @@ module.exports = [
       ecmaVersion: 2021,
     },
     plugins: ["@typescript-eslint", "react-hooks", "prettier"],
-    extends: ["plugin:@typescript-eslint/recommended", "plugin:prettier/recommended"],
+    extends: [
+      "plugin:@typescript-eslint/recommended",
+      "plugin:prettier/recommended",
+    ],
     rules: {
       "@typescript-eslint/explicit-function-return-type": "off",
       "@typescript-eslint/no-empty-function": [
         "error",
         {
-          allow: ["arrowFunctions", "asyncFunctions", "asyncMethods", "functions", "methods"],
+          allow: [
+            "arrowFunctions",
+            "asyncFunctions",
+            "asyncMethods",
+            "functions",
+            "methods",
+          ],
         },
       ],
       "@typescript-eslint/no-empty-object-type": "off",

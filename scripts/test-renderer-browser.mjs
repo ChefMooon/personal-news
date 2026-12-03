@@ -564,13 +564,18 @@ try {
       const savedPostCard = checkbox.locator("xpath=../..");
       await checkbox.focus();
       assert(
-        await checkbox.evaluate((element) => element === document.activeElement),
+        await checkbox.evaluate(
+          (element) => element === document.activeElement,
+        ),
         "Saved post checkbox did not receive keyboard focus",
       );
       await page.keyboard.press("Space");
       assert(await checkbox.isChecked(), "Space did not select the saved post");
       await page.keyboard.press("Space");
-      assert(!(await checkbox.isChecked()), "Space did not clear saved post selection");
+      assert(
+        !(await checkbox.isChecked()),
+        "Space did not clear saved post selection",
+      );
 
       await page.evaluate(() => {
         window.__rendererBrowserFixtures.savedPosts[0].body =
@@ -579,104 +584,212 @@ try {
       const search = page.getByRole("textbox", { name: /search posts/i });
       await search.fill("Synthetic reference guide");
       await search.fill("");
-      await page.getByText(savedTitle, { exact: true }).waitFor({ state: "visible" });
-      await page.getByRole("button", { name: "Open link: https://example.com/story", exact: true }).click();
+      await page
+        .getByText(savedTitle, { exact: true })
+        .waitFor({ state: "visible" });
+      await page
+        .getByRole("button", {
+          name: "Open link: https://example.com/story",
+          exact: true,
+        })
+        .click();
       assert(
-        !(await page.locator("body").innerText()).includes("pic.twitter.com/hidden123"),
+        !(await page.locator("body").innerText()).includes(
+          "pic.twitter.com/hidden123",
+        ),
         "Photo token remained visible in saved post body",
       );
       assert(
-        await page.evaluate(() => window.__rendererBrowserCalls.some((call) =>
-          call.channel === "shell:openExternal" && call.args[0] === "https://example.com/story",
-        )),
+        await page.evaluate(() =>
+          window.__rendererBrowserCalls.some(
+            (call) =>
+              call.channel === "shell:openExternal" &&
+              call.args[0] === "https://example.com/story",
+          ),
+        ),
         "Body link did not invoke shell:openExternal with the URL",
       );
-      const viewed = savedPostCard.getByRole("button", { name: "Mark post as unviewed", exact: true });
+      const viewed = savedPostCard.getByRole("button", {
+        name: "Mark post as unviewed",
+        exact: true,
+      });
       await viewed.click();
       assert(
-        await page.evaluate(() => window.__rendererBrowserCalls.some((call) =>
-          call.channel === "reddit:setSavedPostViewed" && call.args[0] === "pn_dev_fixture_saved_read" && call.args[1] === false,
-        )),
+        await page.evaluate(() =>
+          window.__rendererBrowserCalls.some(
+            (call) =>
+              call.channel === "reddit:setSavedPostViewed" &&
+              call.args[0] === "pn_dev_fixture_saved_read" &&
+              call.args[1] === false,
+          ),
+        ),
         "Viewed toggle did not invoke the saved-post viewed mutation",
       );
       await search.fill("Synthetic reference guide");
       await search.fill("");
       assert(
-        await page.getByRole("checkbox", { name: selectedLabel, exact: true }).locator("xpath=../..").getByRole("button", { name: "Mark post as viewed", exact: true }).getAttribute("aria-pressed") === "false",
+        (await page
+          .getByRole("checkbox", { name: selectedLabel, exact: true })
+          .locator("xpath=../..")
+          .getByRole("button", { name: "Mark post as viewed", exact: true })
+          .getAttribute("aria-pressed")) === "false",
         "Viewed toggle state was not reflected after reloading fixture data",
       );
 
-      const editNote = page.getByRole("button", { name: "Edit note", exact: true }).first();
+      const editNote = page
+        .getByRole("button", { name: "Edit note", exact: true })
+        .first();
       await editNote.focus();
       await page.keyboard.press("Enter");
-      const noteField = page.getByRole("textbox", { name: `Note for ${savedTitle}`, exact: true });
+      const noteField = page.getByRole("textbox", {
+        name: `Note for ${savedTitle}`,
+        exact: true,
+      });
       await noteField.waitFor({ state: "visible" });
       assert(
-        await noteField.evaluate((element) => element === document.activeElement),
+        await noteField.evaluate(
+          (element) => element === document.activeElement,
+        ),
         "Opening note editor did not focus its labeled field",
       );
       await noteField.fill("Draft to discard");
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
-      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Edit note");
+      await page.waitForFunction(
+        () =>
+          document.activeElement?.getAttribute("aria-label") === "Edit note",
+      );
       assert(
-        await page.getByRole("button", { name: "Edit note", exact: true }).first().evaluate((element) => element === document.activeElement),
+        await page
+          .getByRole("button", { name: "Edit note", exact: true })
+          .first()
+          .evaluate((element) => element === document.activeElement),
         "Cancel did not restore focus to the note trigger",
       );
       assert(
-        await page.getByText("Note: Synthetic note: revisit this example.", { exact: true }).isVisible(),
+        await page
+          .getByText("Note: Synthetic note: revisit this example.", {
+            exact: true,
+          })
+          .isVisible(),
         "Cancel did not restore the saved note",
       );
 
-      await page.getByRole("button", { name: "Edit note", exact: true }).first().click();
-      const escapeField = page.getByRole("textbox", { name: `Note for ${savedTitle}`, exact: true });
+      await page
+        .getByRole("button", { name: "Edit note", exact: true })
+        .first()
+        .click();
+      const escapeField = page.getByRole("textbox", {
+        name: `Note for ${savedTitle}`,
+        exact: true,
+      });
       await escapeField.fill("Escape draft to discard");
       await page.keyboard.press("Escape");
-      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Edit note");
+      await page.waitForFunction(
+        () =>
+          document.activeElement?.getAttribute("aria-label") === "Edit note",
+      );
       assert(
-        await page.getByRole("button", { name: "Edit note", exact: true }).first().evaluate((element) => element === document.activeElement),
+        await page
+          .getByRole("button", { name: "Edit note", exact: true })
+          .first()
+          .evaluate((element) => element === document.activeElement),
         "Escape did not restore focus to the note trigger",
       );
       assert(
-        await page.getByText("Note: Synthetic note: revisit this example.", { exact: true }).isVisible(),
+        await page
+          .getByText("Note: Synthetic note: revisit this example.", {
+            exact: true,
+          })
+          .isVisible(),
         "Escape did not discard the draft",
       );
 
-      await page.getByRole("button", { name: "Edit note", exact: true }).first().click();
-      const retryField = page.getByRole("textbox", { name: `Note for ${savedTitle}`, exact: true });
+      await page
+        .getByRole("button", { name: "Edit note", exact: true })
+        .first()
+        .click();
+      const retryField = page.getByRole("textbox", {
+        name: `Note for ${savedTitle}`,
+        exact: true,
+      });
       await retryField.fill("Updated from browser scenario");
-      await page.evaluate(() => window.__rendererBrowserFailNextSavedPostMutation());
-      await page.getByRole("button", { name: "Save note", exact: true }).click();
-      await page.getByRole("alert").getByText("Could not save note. Try again.", { exact: true }).waitFor();
+      await page.evaluate(() =>
+        window.__rendererBrowserFailNextSavedPostMutation(),
+      );
+      await page
+        .getByRole("button", { name: "Save note", exact: true })
+        .click();
+      await page
+        .getByRole("alert")
+        .getByText("Could not save note. Try again.", { exact: true })
+        .waitFor();
       assert(
         (await retryField.inputValue()) === "Updated from browser scenario",
         "Failed note save discarded the user's draft",
       );
-      await page.waitForFunction((field) => document.activeElement === field, await retryField.elementHandle());
+      await page.waitForFunction(
+        (field) => document.activeElement === field,
+        await retryField.elementHandle(),
+      );
       assert(
-        await retryField.evaluate((element) => element === document.activeElement),
+        await retryField.evaluate(
+          (element) => element === document.activeElement,
+        ),
         "Failed note save did not return focus to the editor",
       );
-      await page.getByRole("button", { name: "Save note", exact: true }).click();
-      await page.getByText("Note: Updated from browser scenario", { exact: true }).waitFor();
+      await page
+        .getByRole("button", { name: "Save note", exact: true })
+        .click();
+      await page
+        .getByText("Note: Updated from browser scenario", { exact: true })
+        .waitFor();
       assert(
-        await page.evaluate(() => window.__rendererBrowserCalls.some((call) =>
-          call.channel === "reddit:updateSavedPostNote" && call.args[0] === "pn_dev_fixture_saved_read" && call.args[1] === "Updated from browser scenario",
-        )),
+        await page.evaluate(() =>
+          window.__rendererBrowserCalls.some(
+            (call) =>
+              call.channel === "reddit:updateSavedPostNote" &&
+              call.args[0] === "pn_dev_fixture_saved_read" &&
+              call.args[1] === "Updated from browser scenario",
+          ),
+        ),
         "Save note did not submit the edited note through the existing IPC",
       );
 
-      await page.getByRole("button", { name: "Edit note", exact: true }).first().click();
-      const clearField = page.getByRole("textbox", { name: `Note for ${savedTitle}`, exact: true });
+      await page
+        .getByRole("button", { name: "Edit note", exact: true })
+        .first()
+        .click();
+      const clearField = page.getByRole("textbox", {
+        name: `Note for ${savedTitle}`,
+        exact: true,
+      });
       await clearField.fill("   ");
-      await page.evaluate(() => window.__rendererBrowserDelayNextSavedPostNote(250));
-      await page.getByRole("button", { name: "Save note", exact: true }).click();
-      await page.getByRole("status").getByText("Saving…", { exact: true }).waitFor();
-      await page.waitForFunction(() => [...document.querySelectorAll("button")].some((button) => button.textContent.trim() === "Saving…" && button.disabled));
+      await page.evaluate(() =>
+        window.__rendererBrowserDelayNextSavedPostNote(250),
+      );
+      await page
+        .getByRole("button", { name: "Save note", exact: true })
+        .click();
+      await page
+        .getByRole("status")
+        .getByText("Saving…", { exact: true })
+        .waitFor();
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("button")].some(
+          (button) =>
+            button.textContent.trim() === "Saving…" && button.disabled,
+        ),
+      );
       await clearField.waitFor({ state: "hidden" });
       assert(
-        await page.evaluate(() => window.__rendererBrowserCalls.some((call) =>
-          call.channel === "reddit:updateSavedPostNote" && call.args[0] === "pn_dev_fixture_saved_read" && call.args[1] === null,
-        )),
+        await page.evaluate(() =>
+          window.__rendererBrowserCalls.some(
+            (call) =>
+              call.channel === "reddit:updateSavedPostNote" &&
+              call.args[0] === "pn_dev_fixture_saved_read" &&
+              call.args[1] === null,
+          ),
+        ),
         "Clearing the note did not save null through the existing IPC",
       );
     }
@@ -698,25 +811,42 @@ try {
   await relativeTimePage.clock.install({
     time: new Date((relativeSavedAt + 59) * 1000),
   });
-  await relativeTimePage.getByRole("link", { name: "Saved Posts", exact: true }).click();
+  await relativeTimePage
+    .getByRole("link", { name: "Saved Posts", exact: true })
+    .click();
   const skipRelativeSetup = relativeTimePage.getByRole("button", {
     name: "Skip Setup",
     exact: true,
   });
   if (await skipRelativeSetup.isVisible()) await skipRelativeSetup.click();
-  await relativeTimePage.getByText("just now", { exact: true }).first().waitFor();
-  const savedPostCalls = () => relativeTimePage.evaluate(() =>
-    window.__rendererBrowserCalls.filter((call) =>
-      call.kind === "invoke" &&
-      ["reddit:getSavedPosts", "reddit:getSavedPostsSummary", "reddit:pollNtfy"].includes(call.channel),
-    ).length,
-  );
+  await relativeTimePage
+    .getByText("just now", { exact: true })
+    .first()
+    .waitFor();
+  const savedPostCalls = () =>
+    relativeTimePage.evaluate(
+      () =>
+        window.__rendererBrowserCalls.filter(
+          (call) =>
+            call.kind === "invoke" &&
+            [
+              "reddit:getSavedPosts",
+              "reddit:getSavedPostsSummary",
+              "reddit:pollNtfy",
+            ].includes(call.channel),
+        ).length,
+    );
   const pageCallsBefore = await savedPostCalls();
   await relativeTimePage.clock.runFor(30_000);
   await relativeTimePage.getByText("1m ago", { exact: true }).first().waitFor();
-  assert((await savedPostCalls()) === pageCallsBefore, "Saved Posts page clock tick caused a fetch or sync call");
+  assert(
+    (await savedPostCalls()) === pageCallsBefore,
+    "Saved Posts page clock tick caused a fetch or sync call",
+  );
 
-  await relativeTimePage.clock.setSystemTime(new Date((relativeSavedAt + 59) * 1000));
+  await relativeTimePage.clock.setSystemTime(
+    new Date((relativeSavedAt + 59) * 1000),
+  );
   await relativeTimePage.goto(`http://127.0.0.1:${address.port}/`, {
     waitUntil: "networkidle",
   });
@@ -726,13 +856,27 @@ try {
   const relativeTimeWidget = relativeTimePage.locator(
     '[data-widget-instance-id="pn_dev_fixture_widget_saved_posts_large"]',
   );
-  await relativeTimeWidget.getByText("just now", { exact: true }).first().waitFor();
+  await relativeTimeWidget
+    .getByText("just now", { exact: true })
+    .first()
+    .waitFor();
   const widgetCallsBefore = await savedPostCalls();
   await relativeTimePage.clock.runFor(30_000);
-  await relativeTimeWidget.getByText("1m ago", { exact: true }).first().waitFor();
-  assert((await savedPostCalls()) === widgetCallsBefore, "Saved Posts widget clock tick caused a fetch or sync call");
+  await relativeTimeWidget
+    .getByText("1m ago", { exact: true })
+    .first()
+    .waitFor();
+  assert(
+    (await savedPostCalls()) === widgetCallsBefore,
+    "Saved Posts widget clock tick caused a fetch or sync call",
+  );
   await relativeTimePage.close();
-  routeMeasurements.push({ path: "/saved-posts and dashboard widget", evidence: ["page and widget labels advanced from just now to 1m ago without fetch or sync calls"] });
+  routeMeasurements.push({
+    path: "/saved-posts and dashboard widget",
+    evidence: [
+      "page and widget labels advanced from just now to 1m ago without fetch or sync calls",
+    ],
+  });
 
   for (const settingsTab of settingsTabs) {
     await page
@@ -1419,7 +1563,10 @@ try {
         .getByRole("button", { name: "Deselect channel" })
         .first();
       await selectedChannel.click();
-      await panel.getByRole("button", { name: "Select channel" }).first().click();
+      await panel
+        .getByRole("button", { name: "Select channel" })
+        .first()
+        .click();
       if (initialConfig.channelMode === "all") {
         await panel.getByRole("button", { name: "All Channels" }).click();
       }
@@ -2114,9 +2261,7 @@ try {
           : widgetSize === "small"
             ? '[data-sports-content-viewport="small"]'
             : null;
-      const region = regionSelector
-        ? card.closest(regionSelector)
-        : null;
+      const region = regionSelector ? card.closest(regionSelector) : null;
       const viewport =
         widgetSize === "small"
           ? card.closest('[data-sports-content-viewport="small"]')

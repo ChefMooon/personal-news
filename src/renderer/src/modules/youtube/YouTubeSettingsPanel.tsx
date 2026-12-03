@@ -666,7 +666,10 @@ export function YouTubeSettingsPanel({
                   <Select
                     value={String(draft.largeVisibleChannelCount)}
                     onValueChange={(value) =>
-                      applyUpdate({ ...draft, largeVisibleChannelCount: Number(value) })
+                      applyUpdate({
+                        ...draft,
+                        largeVisibleChannelCount: Number(value),
+                      })
                     }
                   >
                     <SelectTrigger

@@ -5,7 +5,10 @@ import {
   type SidebarConfig,
   type ThemeInfo,
 } from "../shared/ipc-types";
-import { MAIN_TO_RENDERER_CHANNELS, RENDERER_TO_MAIN_CHANNELS } from "../main/security/ipc-policy";
+import {
+  MAIN_TO_RENDERER_CHANNELS,
+  RENDERER_TO_MAIN_CHANNELS,
+} from "../main/security/ipc-policy";
 
 function isThemeInfo(value: unknown): value is ThemeInfo {
   if (!value || typeof value !== "object") {
@@ -118,7 +121,9 @@ try {
 contextBridge.exposeInMainWorld("api", {
   invoke: (channel: string, ...args: unknown[]): Promise<unknown> => {
     if (!RENDERER_TO_MAIN_CHANNELS.has(channel)) {
-      return Promise.reject(new Error("IPC channel is not available to the renderer."));
+      return Promise.reject(
+        new Error("IPC channel is not available to the renderer."),
+      );
     }
     return ipcRenderer.invoke(channel, ...args);
   },

@@ -162,10 +162,11 @@ describe("FeaturedNextGame", () => {
 describe("formatDateTime", () => {
   it("matches the original format built from the same Intl options", () => {
     const game = makeEvent();
-    const date = new Date(`${game.eventDate}T12:00:00`).toLocaleDateString(
-      [],
-      { weekday: "short", month: "short", day: "numeric" },
-    );
+    const date = new Date(`${game.eventDate}T12:00:00`).toLocaleDateString([], {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
     const time = new Date(
       `${game.eventDate}T${game.eventTime}:00Z`,
     ).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });

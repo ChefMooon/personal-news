@@ -4,7 +4,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CompactSportsView } from "../CompactSportsView";
 import { TeamCardsView } from "../TeamCards";
 import { TodayView } from "../TodayTeamsView";
-import { getFirstDifferentGame, getOpponent, getOpponentBadgeUrl, getOutcome, getScore, getTodayGameDisplayData } from "../team-display-utils";
+import {
+  getFirstDifferentGame,
+  getOpponent,
+  getOpponentBadgeUrl,
+  getOutcome,
+  getScore,
+  getTodayGameDisplayData,
+} from "../team-display-utils";
 import type {
   SportEvent,
   SportTeamEvents,
@@ -39,37 +46,121 @@ function makeEvent(overrides: Partial<SportEvent> = {}): SportEvent {
 
 describe("team side resolution and today selection", () => {
   it("returns placeholders for an unresolved side and skips unrelated games", () => {
-    const team = { teamId: "team-raptors", name: "Toronto Raptors", leagueId: "4387" };
-    const unknown = makeEvent({ homeTeam: "Other Team", homeScore: "110", awayScore: "100" });
-    const collision = makeEvent({ leagueId: "other", homeScore: "110", awayScore: "100" });
+    const team = {
+      teamId: "team-raptors",
+      name: "Toronto Raptors",
+      leagueId: "4387",
+    };
+    const unknown = makeEvent({
+      homeTeam: "Other Team",
+      homeScore: "110",
+      awayScore: "100",
+    });
+    const collision = makeEvent({
+      leagueId: "other",
+      homeScore: "110",
+      awayScore: "100",
+    });
     const matching = makeEvent({ eventId: "matching" });
-    expect(getOutcome(unknown, team.teamId, team.name, team.leagueId)).toBeNull();
+    expect(
+      getOutcome(unknown, team.teamId, team.name, team.leagueId),
+    ).toBeNull();
     expect(getScore(unknown, team.teamId, team.name, team.leagueId)).toBe("—");
-    expect(getOpponent(unknown, team.teamId, team.name, team.leagueId)).toBe("Unknown opponent");
-    expect(getOpponentBadgeUrl(unknown, team.teamId, team.name, team.leagueId)).toBeNull();
-    expect(getOutcome(collision, team.teamId, team.name, team.leagueId)).toBeNull();
-    expect(getFirstDifferentGame([unknown, collision, matching], null, team)).toBe(matching);
+    expect(getOpponent(unknown, team.teamId, team.name, team.leagueId)).toBe(
+      "Unknown opponent",
+    );
+    expect(
+      getOpponentBadgeUrl(unknown, team.teamId, team.name, team.leagueId),
+    ).toBeNull();
+    expect(
+      getOutcome(collision, team.teamId, team.name, team.leagueId),
+    ).toBeNull();
+    expect(
+      getFirstDifferentGame([unknown, collision, matching], null, team),
+    ).toBe(matching);
   });
 
   it("preserves home, away, and unknown sides in today display data", () => {
-    const team = { teamId: "team-raptors", name: "Toronto Raptors", leagueId: "4387" };
+    const team = {
+      teamId: "team-raptors",
+      name: "Toronto Raptors",
+      leagueId: "4387",
+    };
     const display = (event: SportEvent) =>
-      getTodayGameDisplayData(event, team.teamId, team.name, false, team.leagueId);
+      getTodayGameDisplayData(
+        event,
+        team.teamId,
+        team.name,
+        false,
+        team.leagueId,
+      );
     expect(display(makeEvent()).side).toBe("home");
-    expect(display(makeEvent({ homeTeamId: "team-celtics", awayTeamId: team.teamId, homeTeam: "Boston Celtics", awayTeam: team.name })).side).toBe("away");
-    const unknown = display(makeEvent({ homeTeam: "Other Team", homeScore: "110", awayScore: "100", status: "Final" }));
+    expect(
+      display(
+        makeEvent({
+          homeTeamId: "team-celtics",
+          awayTeamId: team.teamId,
+          homeTeam: "Boston Celtics",
+          awayTeam: team.name,
+        }),
+      ).side,
+    ).toBe("away");
+    const unknown = display(
+      makeEvent({
+        homeTeam: "Other Team",
+        homeScore: "110",
+        awayScore: "100",
+        status: "Final",
+      }),
+    );
     expect(unknown.side).toBeNull();
     expect(unknown.primaryText).toBe("—");
     expect(unknown.opponent).toBe("Unknown opponent");
   });
 
   it("does not show another league's games in team and today views", () => {
-    const team = { teamId: "team-raptors", leagueId: "4387", sport: "Basketball", name: "Toronto Raptors", shortName: null, badgeUrl: null, enabled: true, sortOrder: 0 };
-    const collision = makeEvent({ leagueId: "other", awayTeam: "Wrong League", eventDate: "2026-04-24", homeScore: "110", awayScore: "100" });
+    const team = {
+      teamId: "team-raptors",
+      leagueId: "4387",
+      sport: "Basketball",
+      name: "Toronto Raptors",
+      shortName: null,
+      badgeUrl: null,
+      enabled: true,
+      sortOrder: 0,
+    };
+    const collision = makeEvent({
+      leagueId: "other",
+      awayTeam: "Wrong League",
+      eventDate: "2026-04-24",
+      homeScore: "110",
+      awayScore: "100",
+    });
     const events = { last: [collision], next: [collision] };
-    const common = { teams: [team], teamEventsById: { [team.teamId]: events }, leaguesById: {}, showVenue: false, showTime: false, showLiveStartTime: false, showSportLabels: false };
-    const cards = renderToStaticMarkup(React.createElement(TeamCardsView, { ...common, viewMode: "standard", fillAvailable: false }));
-    const today = renderToStaticMarkup(React.createElement(TodayView, { ...common, today: "2026-04-23", showTeamCarousel: false, hideTodayGameCards: false }));
+    const common = {
+      teams: [team],
+      teamEventsById: { [team.teamId]: events },
+      leaguesById: {},
+      showVenue: false,
+      showTime: false,
+      showLiveStartTime: false,
+      showSportLabels: false,
+    };
+    const cards = renderToStaticMarkup(
+      React.createElement(TeamCardsView, {
+        ...common,
+        viewMode: "standard",
+        fillAvailable: false,
+      }),
+    );
+    const today = renderToStaticMarkup(
+      React.createElement(TodayView, {
+        ...common,
+        today: "2026-04-23",
+        showTeamCarousel: false,
+        hideTodayGameCards: false,
+      }),
+    );
     expect(cards).not.toContain("Wrong League");
     expect(today).not.toContain("Wrong League");
     expect(today).toContain("No upcoming games");

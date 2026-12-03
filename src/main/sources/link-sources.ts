@@ -41,7 +41,9 @@ const SOURCE_DEFINITIONS: SourceDefinition[] = [
     fetchMetadata: async (url, note) => {
       const link = parseXLink(url);
       const handle = link?.handle ?? null;
-      const body = link?.postId ? await fetchXPostText(link.postId, link.handle) : null;
+      const body = link?.postId
+        ? await fetchXPostText(link.postId, link.handle)
+        : null;
       const title =
         note ||
         (handle
@@ -69,7 +71,10 @@ const SOURCE_DEFINITIONS: SourceDefinition[] = [
     id: "bsky",
     label: "Bluesky",
     urlPattern: /^https?:\/\/(www\.)?bsky\.app\//i,
-    extractPostId: (url) => { const post = parseBlueskyPostUrl(url); return post ? `bsky_${post.handle}_${post.rkey}` : hashUrl(url); },
+    extractPostId: (url) => {
+      const post = parseBlueskyPostUrl(url);
+      return post ? `bsky_${post.handle}_${post.rkey}` : hashUrl(url);
+    },
     fetchMetadata: async (url, note) => {
       const post = parseBlueskyPostUrl(url);
       const handle = post?.handle ?? null;
@@ -152,15 +157,21 @@ export async function fetchMetadataForUrl(
     return def.fetchMetadata(normalizedUrl, note);
   }
 
-  if (isRedditPostUrl(normalizedUrl)) return createRedditLinkOnlyPost(normalizedUrl, note);
+  if (isRedditPostUrl(normalizedUrl))
+    return createRedditLinkOnlyPost(normalizedUrl, note);
   const parsed = new URL(normalizedUrl);
   if (!parsed.hostname || parsed.username || parsed.password)
     throw new Error(`Unsupported URL: ${url}`);
   return fetchGenericFallback(normalizedUrl, note, parsed);
 }
 
-async function fetchGenericFallback(url: string, note: string | null, parsed = new URL(url)): Promise<SavedPostInput> {
-  if (!parsed.hostname || parsed.username || parsed.password) throw new Error(`Unsupported URL: ${url}`);
+async function fetchGenericFallback(
+  url: string,
+  note: string | null,
+  parsed = new URL(url),
+): Promise<SavedPostInput> {
+  if (!parsed.hostname || parsed.username || parsed.password)
+    throw new Error(`Unsupported URL: ${url}`);
   const post = await fetchGenericLinkMetadata(parsed);
   return {
     postId: `link_${createHash("sha256").update(normalizeDedupeUrl(parsed)).digest("hex")}`,
@@ -178,10 +189,15 @@ async function fetchGenericFallback(url: string, note: string | null, parsed = n
   };
 }
 
-export function createRedditLinkOnlyPost(url: string, note: string | null): SavedPostInput {
+export function createRedditLinkOnlyPost(
+  url: string,
+  note: string | null,
+): SavedPostInput {
   const parsed = parseRedditPostUrl(url);
   if (!parsed) throw new Error(`Unsupported Reddit post URL: ${url}`);
-  const postId = parsed.postId ?? `reddit_link_${createHash("sha256").update(parsed.canonicalUrl).digest("hex")}`;
+  const postId =
+    parsed.postId ??
+    `reddit_link_${createHash("sha256").update(parsed.canonicalUrl).digest("hex")}`;
   return {
     postId,
     title: "Reddit post (link only)",

@@ -25,7 +25,8 @@ export function normalizeUrlForDedupe(rawUrl: string): string | null {
     dedupeCandidate.search = "";
     dedupeCandidate.hash = "";
     const bskyPost = parseBlueskyPostUrl(dedupeCandidate.toString());
-    if (bskyPost) return `https://bsky.app/profile/${bskyPost.handle}/post/${bskyPost.rkey}`;
+    if (bskyPost)
+      return `https://bsky.app/profile/${bskyPost.handle}/post/${bskyPost.rkey}`;
     const protocol = parsedUrl.protocol.toLowerCase();
     const hostname = parsedUrl.hostname.toLowerCase();
     const defaultPort =
@@ -91,11 +92,26 @@ export function createNtfyDedupeTracker(
     }
 
     if (canPersist()) {
-      const oldBsky = db.prepare("SELECT url_key, normalized_url, first_seen_at, last_seen_at, source FROM ingested_links WHERE lower(url_key) LIKE '%bsky.app/%'").all() as typeof legacyRows;
+      const oldBsky = db
+        .prepare(
+          "SELECT url_key, normalized_url, first_seen_at, last_seen_at, source FROM ingested_links WHERE lower(url_key) LIKE '%bsky.app/%'",
+        )
+        .all() as typeof legacyRows;
       for (const row of oldBsky) {
         const canonical = normalizeUrlForDedupe(row.url_key);
-        if (!canonical || canonical === row.url_key || !canonical.startsWith("https://bsky.app/profile/")) continue;
-        merge.run(canonical, canonical, row.first_seen_at, row.last_seen_at, row.source);
+        if (
+          !canonical ||
+          canonical === row.url_key ||
+          !canonical.startsWith("https://bsky.app/profile/")
+        )
+          continue;
+        merge.run(
+          canonical,
+          canonical,
+          row.first_seen_at,
+          row.last_seen_at,
+          row.source,
+        );
         remove.run(row.url_key);
       }
     }

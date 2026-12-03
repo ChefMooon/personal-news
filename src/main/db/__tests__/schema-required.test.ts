@@ -15,8 +15,14 @@ describe("ensureRequiredSchemaMigrations", () => {
       throw new Error("migration file should not be read");
     });
 
-    const columns = (db.prepare("PRAGMA table_info(sports_events)").all() as Array<{ name: string }>).map((c) => c.name);
-    expect(columns).toEqual(expect.arrayContaining(["venue_city", "venue_region", "venue_country"]));
+    const columns = (
+      db.prepare("PRAGMA table_info(sports_events)").all() as Array<{
+        name: string;
+      }>
+    ).map((c) => c.name);
+    expect(columns).toEqual(
+      expect.arrayContaining(["venue_city", "venue_region", "venue_country"]),
+    );
     db.close();
   });
 });

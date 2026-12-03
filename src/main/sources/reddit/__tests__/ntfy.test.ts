@@ -315,24 +315,54 @@ describe("pollNtfy", () => {
     vi.useFakeTimers();
     const database = createNtfyDatabase();
     settings.set("ntfy_topic", "saved-links");
-    const url = "https://www.reddit.com/r/example/comments/abc123/title/?utm_source=share";
+    const url =
+      "https://www.reddit.com/r/example/comments/abc123/title/?utm_source=share";
     mockNtfyResponse([{ id: "message-1", url }]);
     fetchMetadataForUrl.mockResolvedValue({
-      postId: "abc123", title: "Reddit post (link only)", url,
+      postId: "abc123",
+      title: "Reddit post (link only)",
+      url,
       permalink: "https://www.reddit.com/r/example/comments/abc123/title/",
-      subreddit: "example", author: null, score: null, body: null,
-      source: "reddit", savedAt: 1_700_000_000, note: null, tags: ["example"],
+      subreddit: "example",
+      author: null,
+      score: null,
+      body: null,
+      source: "reddit",
+      savedAt: 1_700_000_000,
+      note: null,
+      tags: ["example"],
       metadataStatus: "link_only",
     });
     const poll = pollNtfy(database);
     await vi.runAllTimersAsync();
-    await expect(poll).resolves.toMatchObject({ postsIngested: 1, messagesReceived: 1, linkOnlyCount: 1 });
-    expect(fetchMetadataForUrl).toHaveBeenCalledTimes(1);
-    expect(database.prepare("SELECT post_id,title,url,permalink,metadata_status FROM saved_posts").get()).toMatchObject({
-      post_id: "abc123", title: "Reddit post (link only)", url,
-      permalink: "https://www.reddit.com/r/example/comments/abc123/title/", metadata_status: "link_only",
+    await expect(poll).resolves.toMatchObject({
+      postsIngested: 1,
+      messagesReceived: 1,
+      linkOnlyCount: 1,
     });
-    const summary = JSON.parse((database.prepare("SELECT value FROM settings WHERE key='ntfy_last_sync_summary'").get() as {value: string}).value) as {linkOnlyCount: number; hasFailures: boolean};
+    expect(fetchMetadataForUrl).toHaveBeenCalledTimes(1);
+    expect(
+      database
+        .prepare(
+          "SELECT post_id,title,url,permalink,metadata_status FROM saved_posts",
+        )
+        .get(),
+    ).toMatchObject({
+      post_id: "abc123",
+      title: "Reddit post (link only)",
+      url,
+      permalink: "https://www.reddit.com/r/example/comments/abc123/title/",
+      metadata_status: "link_only",
+    });
+    const summary = JSON.parse(
+      (
+        database
+          .prepare(
+            "SELECT value FROM settings WHERE key='ntfy_last_sync_summary'",
+          )
+          .get() as { value: string }
+      ).value,
+    ) as { linkOnlyCount: number; hasFailures: boolean };
     expect(summary).toMatchObject({ linkOnlyCount: 1, hasFailures: false });
   });
 });

@@ -42,8 +42,10 @@ export function installRendererBrowserApi(fixtures) {
     settings[key] = JSON.stringify(value);
   }
   const initialScenario = getScenario();
-  let onboardingCompletionFailures =
-    Math.max(0, Number(initialScenario.onboardingCompletionFailures) || 0);
+  let onboardingCompletionFailures = Math.max(
+    0,
+    Number(initialScenario.onboardingCompletionFailures) || 0,
+  );
   let weatherLocations = initialScenario.weatherLocations ?? [
     ...(fixtures.astronomyLocations ?? [fixtures.weather.snapshot.location]),
   ];
@@ -54,11 +56,10 @@ export function installRendererBrowserApi(fixtures) {
     ...fixtures.youtube.channels,
   ];
   let youtubeApiKeySet = initialScenario.youtubeApiKeySet === true;
-  let dashboardViews =
-    initialScenario.dashboardViewsOverride ?? {
-      view_order: fixtures.views.map((view) => view.id),
-      views: Object.fromEntries(fixtures.views.map((view) => [view.id, view])),
-    };
+  let dashboardViews = initialScenario.dashboardViewsOverride ?? {
+    view_order: fixtures.views.map((view) => view.id),
+    views: Object.fromEntries(fixtures.views.map((view) => [view.id, view])),
+  };
   const defaultSidebarConfig = {
     itemOrder: [
       "dashboard",
@@ -231,7 +232,9 @@ export function installRendererBrowserApi(fixtures) {
       };
       emitSyncState(
         syncRuns.map((run) =>
-          requestedKeys.includes(run.key) ? { ...run, status: "stopping" } : run,
+          requestedKeys.includes(run.key)
+            ? { ...run, status: "stopping" }
+            : run,
         ),
       );
       return new Promise((resolve) =>
@@ -268,8 +271,7 @@ export function installRendererBrowserApi(fixtures) {
       ]);
       return Promise.all(
         syncKeys.map(
-          (key) =>
-            new Promise((resolve) => heldSyncs.push({ key, resolve })),
+          (key) => new Promise((resolve) => heldSyncs.push({ key, resolve })),
         ),
       ).then((results) => (results.length === 1 ? results[0] : results));
     }
@@ -357,8 +359,7 @@ export function installRendererBrowserApi(fixtures) {
       return Promise.resolve({
         required:
           scenario.onboardingRequired === true &&
-          sessionStorage.getItem("__rendererBrowserOnboardingComplete") !==
-            "1",
+          sessionStorage.getItem("__rendererBrowserOnboardingComplete") !== "1",
         unseenFeatureIds: scenario.unseenFeatureIds ?? [],
       });
     }
@@ -384,10 +385,16 @@ export function installRendererBrowserApi(fixtures) {
       channel === "reddit:setSavedPostViewed" ||
       channel === "reddit:updateSavedPostNote"
     ) {
-      const delay = channel === "reddit:updateSavedPostNote" ? savedPostMutationDelay : 0;
+      const delay =
+        channel === "reddit:updateSavedPostNote" ? savedPostMutationDelay : 0;
       savedPostMutationDelay = 0;
       if (delay > 0) {
-        return new Promise((resolve) => setTimeout(() => resolve(applySavedPostMutation(channel, args)), delay));
+        return new Promise((resolve) =>
+          setTimeout(
+            () => resolve(applySavedPostMutation(channel, args)),
+            delay,
+          ),
+        );
       }
       return Promise.resolve(applySavedPostMutation(channel, args));
     }
@@ -396,7 +403,11 @@ export function installRendererBrowserApi(fixtures) {
       return Promise.resolve({ ok: true, error: null });
     }
     if (channel === "youtube:addChannel") {
-      if (!youtubeChannels.some((channel) => channel.channel_id === "browser-test-channel")) {
+      if (
+        !youtubeChannels.some(
+          (channel) => channel.channel_id === "browser-test-channel",
+        )
+      ) {
         youtubeChannels = [
           ...youtubeChannels,
           {
@@ -785,7 +796,8 @@ export function installRendererBrowserApi(fixtures) {
       "youtube:getChannels": youtubeChannels,
       "sports:getTrackedTeams": trackedTeams,
       "sports:getStatus": fixtures.sports.status,
-      "weather:getLocations": getScenario().weatherLocations ?? weatherLocations,
+      "weather:getLocations":
+        getScenario().weatherLocations ?? weatherLocations,
       "weather:getSettings": {
         pollIntervalMinutes: 30,
         defaultLocationId: Object.hasOwn(getScenario(), "defaultLocationId")
@@ -850,10 +862,14 @@ export function installRendererBrowserApi(fixtures) {
     },
   });
   Object.defineProperty(window, "__rendererBrowserFailNextSavedPostMutation", {
-    value: () => { savedPostMutationFailures += 1; },
+    value: () => {
+      savedPostMutationFailures += 1;
+    },
   });
   Object.defineProperty(window, "__rendererBrowserDelayNextSavedPostNote", {
-    value: (delay) => { savedPostMutationDelay = Math.max(0, Number(delay) || 0); },
+    value: (delay) => {
+      savedPostMutationDelay = Math.max(0, Number(delay) || 0);
+    },
   });
   Object.defineProperty(window, "__rendererBrowserGetSidebarConfig", {
     value: () => JSON.parse(JSON.stringify(sidebarConfig)),

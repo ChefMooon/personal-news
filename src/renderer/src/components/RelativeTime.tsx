@@ -7,7 +7,9 @@ interface RelativeTimeProps {
 }
 
 /** Keeps relative labels current without coupling clock ticks to data loading. */
-export function RelativeTime({ unixTimestamp }: RelativeTimeProps): React.ReactElement {
+export function RelativeTime({
+  unixTimestamp,
+}: RelativeTimeProps): React.ReactElement {
   const nowMilliseconds = useNowMilliseconds(true);
   return <>{formatRelativeTime(unixTimestamp, nowMilliseconds)}</>;
 }

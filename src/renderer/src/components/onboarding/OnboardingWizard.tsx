@@ -63,9 +63,7 @@ export function OnboardingWizard({
               return {
                 id: feature.id,
                 enabled:
-                  raw === null
-                    ? isSelectedByDefault(feature)
-                    : raw !== "false",
+                  raw === null ? isSelectedByDefault(feature) : raw !== "false",
                 persisted: raw !== null,
               };
             }
@@ -176,9 +174,7 @@ export function OnboardingWizard({
       />
     );
   } else if (currentStep.id === "finish") {
-    stepContent = (
-      <FinishStep selected={selected} onFinished={onFinished} />
-    );
+    stepContent = <FinishStep selected={selected} onFinished={onFinished} />;
   } else if (currentStep.id === "location") {
     stepContent = (
       <LocationStep featureIds={currentStep.featureIds} onNext={advance} />

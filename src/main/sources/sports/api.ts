@@ -19,7 +19,10 @@ import {
 
 const sportsSignalStorage = new AsyncLocalStorage<AbortSignal>();
 
-export function runWithSportsSignal<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T> {
+export function runWithSportsSignal<T>(
+  signal: AbortSignal,
+  task: () => Promise<T>,
+): Promise<T> {
   return sportsSignalStorage.run(signal, task);
 }
 
@@ -316,10 +319,24 @@ function delay(ms: number): Promise<void> {
 
 function abortableSportsDelay(ms: number, signal?: AbortSignal): Promise<void> {
   if (!signal) return delay(ms);
-  if (signal.aborted) return Promise.reject(signal.reason ?? new DOMException("The operation was aborted", "AbortError"));
+  if (signal.aborted)
+    return Promise.reject(
+      signal.reason ??
+        new DOMException("The operation was aborted", "AbortError"),
+    );
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { cleanup(); resolve(); }, ms);
-    const onAbort = () => { clearTimeout(timer); cleanup(); reject(signal.reason ?? new DOMException("The operation was aborted", "AbortError")); };
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      cleanup();
+      reject(
+        signal.reason ??
+          new DOMException("The operation was aborted", "AbortError"),
+      );
+    };
     const cleanup = () => signal.removeEventListener("abort", onAbort);
     signal.addEventListener("abort", onAbort, { once: true });
   });
@@ -408,7 +425,9 @@ async function scheduleSportsRequest<T>(
   });
 
   const signal = sportsSignalStorage.getStore();
-  const abortError = () => signal?.reason ?? new DOMException("The operation was aborted", "AbortError");
+  const abortError = () =>
+    signal?.reason ??
+    new DOMException("The operation was aborted", "AbortError");
   let holdSlotUntilPreviousSettles = false;
   let slotFinished = false;
   let finishDeferred = false;

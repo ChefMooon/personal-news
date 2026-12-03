@@ -11,6 +11,7 @@ scripts/extract-release-notes.mjs
 scripts/check-version-consistency.mjs
 scripts/release-prepare.mjs
 scripts/verify-release-draft.mjs
+scripts/list-open-drafts.mjs
 scripts/wait-for-run.mjs
 scripts/release-scripts.test.mjs
 scripts/release-notes-markdown.test.mjs

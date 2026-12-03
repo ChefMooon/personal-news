@@ -24,24 +24,54 @@ export const SAVED_POST_UPSERT_SQL = `
   `;
 /** Shared manual/ntfy save path. Re-key only a legacy rkey-only Bluesky row
  * whose stored permalink proves that it belongs to this exact author and post. */
-export function persistSavedPost(db: Database.Database, post: SavedPostInput): "link_only" | null {
+export function persistSavedPost(
+  db: Database.Database,
+  post: SavedPostInput,
+): "link_only" | null {
   return db.transaction(() => {
-    const parsed = post.source === "bsky" ? parseBlueskyPostUrl(post.url) : null;
+    const parsed =
+      post.source === "bsky" ? parseBlueskyPostUrl(post.url) : null;
     if (parsed && post.postId === `bsky_${parsed.handle}_${parsed.rkey}`) {
-      const legacy = db.prepare("SELECT post_id, url FROM saved_posts WHERE post_id = ? AND source = 'bsky'")
-        .get(`bsky_${parsed.rkey}`) as { post_id: string; url: string } | undefined;
+      const legacy = db
+        .prepare(
+          "SELECT post_id, url FROM saved_posts WHERE post_id = ? AND source = 'bsky'",
+        )
+        .get(`bsky_${parsed.rkey}`) as
+        { post_id: string; url: string } | undefined;
       const legacyPost = legacy ? parseBlueskyPostUrl(legacy.url) : null;
-      const canonicalExists = db.prepare("SELECT 1 FROM saved_posts WHERE post_id = ?").get(post.postId);
-      if (legacy && !canonicalExists && legacyPost?.handle === parsed.handle && legacyPost.rkey === parsed.rkey) {
-        db.prepare("UPDATE saved_posts SET post_id = ? WHERE post_id = ?").run(post.postId, legacy.post_id);
+      const canonicalExists = db
+        .prepare("SELECT 1 FROM saved_posts WHERE post_id = ?")
+        .get(post.postId);
+      if (
+        legacy &&
+        !canonicalExists &&
+        legacyPost?.handle === parsed.handle &&
+        legacyPost.rkey === parsed.rkey
+      ) {
+        db.prepare("UPDATE saved_posts SET post_id = ? WHERE post_id = ?").run(
+          post.postId,
+          legacy.post_id,
+        );
       }
     }
     db.prepare(SAVED_POST_UPSERT_SQL).run(
-      post.postId, post.title, post.url, post.permalink, post.subreddit, post.author,
-      post.score, post.body, post.savedAt, post.tags ? JSON.stringify(post.tags) : null,
-      post.note, post.source, post.metadataStatus ?? null,
+      post.postId,
+      post.title,
+      post.url,
+      post.permalink,
+      post.subreddit,
+      post.author,
+      post.score,
+      post.body,
+      post.savedAt,
+      post.tags ? JSON.stringify(post.tags) : null,
+      post.note,
+      post.source,
+      post.metadataStatus ?? null,
     );
-    const persisted = db.prepare("SELECT metadata_status FROM saved_posts WHERE post_id = ?").get(post.postId) as { metadata_status: "link_only" | null } | undefined;
+    const persisted = db
+      .prepare("SELECT metadata_status FROM saved_posts WHERE post_id = ?")
+      .get(post.postId) as { metadata_status: "link_only" | null } | undefined;
     return persisted?.metadata_status ?? null;
   })();
 }

@@ -227,12 +227,15 @@ export function isBundledRedditDigestScript(
   return resolve(script.file_path) === getBundledRedditDigestScriptPath();
 }
 
-function isScriptExecutionPathAllowed(script: Pick<ScriptWithLastRun, "id" | "file_path">): boolean {
+function isScriptExecutionPathAllowed(
+  script: Pick<ScriptWithLastRun, "id" | "file_path">,
+): boolean {
   if (!isPythonScriptFilePath(script.file_path)) return false;
   try {
     const realScriptPath = realpathSync(script.file_path);
     if (!statSync(realScriptPath).isFile()) return false;
-    if (isBundledRedditDigestScript({ ...script, file_path: realScriptPath })) return true;
+    if (isBundledRedditDigestScript({ ...script, file_path: realScriptPath }))
+      return true;
     const scriptHomeDir = getSetting(SCRIPT_HOME_DIR_SETTING);
     if (!scriptHomeDir || !statSync(scriptHomeDir).isDirectory()) return false;
     return isPathWithinDirectory(realScriptPath, realpathSync(scriptHomeDir));
@@ -759,7 +762,11 @@ export function runScriptById(
     return Promise.reject(new Error("Reddit Digest is disabled."));
   }
   if (!isScriptExecutionPathAllowed(script)) {
-    return Promise.reject(new Error("Script file must be an existing Python file in the configured script directory."));
+    return Promise.reject(
+      new Error(
+        "Script file must be an existing Python file in the configured script directory.",
+      ),
+    );
   }
   const trigger = options?.trigger ?? "manual";
   if (

@@ -1,4 +1,8 @@
-import { isSupportedSport, SUPPORTED_SPORTS, type SupportedSport } from "./sports";
+import {
+  isSupportedSport,
+  SUPPORTED_SPORTS,
+  type SupportedSport,
+} from "./sports";
 
 export type SyncKey =
   | "weather"
@@ -9,7 +13,13 @@ export type SyncKey =
   | `sports-badges:${SupportedSport}`;
 
 export function isSyncKey(value: unknown): value is SyncKey {
-  if (value === "weather" || value === "astronomy" || value === "youtube" || value === "saved_posts") return true;
+  if (
+    value === "weather" ||
+    value === "astronomy" ||
+    value === "youtube" ||
+    value === "saved_posts"
+  )
+    return true;
   if (typeof value !== "string") return false;
   const match = /^(sports|sports-badges):(.+)$/.exec(value);
   return Boolean(match && isSupportedSport(match[2]));
@@ -23,12 +33,18 @@ export function sportsBadgeKey(sport: SupportedSport): SyncKey {
   return `sports-badges:${sport}`;
 }
 
-export function syncKeysForSports(sports: readonly SupportedSport[]): SyncKey[] {
-  return SUPPORTED_SPORTS.filter((sport) => sports.includes(sport)).map(sportsKey);
+export function syncKeysForSports(
+  sports: readonly SupportedSport[],
+): SyncKey[] {
+  return SUPPORTED_SPORTS.filter((sport) => sports.includes(sport)).map(
+    sportsKey,
+  );
 }
 
 export function formatStoppedNote(progress: SyncProgress): string {
-  return progress.total === 0 ? "Stopped." : `Stopped, ${progress.completed} of ${progress.total} updated.`;
+  return progress.total === 0
+    ? "Stopped."
+    : `Stopped, ${progress.completed} of ${progress.total} updated.`;
 }
 
 export interface SyncProgress {

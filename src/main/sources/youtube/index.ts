@@ -18,7 +18,11 @@ import {
   notifyYoutubeLiveStart,
 } from "../../notifications/notification-service";
 import { fetchBoundedText } from "../../security/network";
-import { syncRegistry, type SyncOutcome, type SyncContext } from "../../sync/registry";
+import {
+  syncRegistry,
+  type SyncOutcome,
+  type SyncContext,
+} from "../../sync/registry";
 
 let activePollIntervalMinutes = 15;
 let dbRef: Database.Database | null = null;
@@ -659,10 +663,13 @@ function saveDebugSnapshot(item: Record<string, unknown>): void {
   pollDebugByCycle.set(String(item.channelId), item);
 }
 
-async function fetchRssCandidatesForChannel(channel: {
-  channel_id: string;
-  name: string;
-}, signal: AbortSignal): Promise<{
+async function fetchRssCandidatesForChannel(
+  channel: {
+    channel_id: string;
+    name: string;
+  },
+  signal: AbortSignal,
+): Promise<{
   candidates: RssCandidate[];
   error: string | null;
 }> {
@@ -692,7 +699,11 @@ async function fetchRssCandidatesForChannel(channel: {
 async function pollAllEnabledChannels(
   trigger: YouTubePollTrigger,
 ): Promise<SyncOutcome<void>> {
-  const idleOutcome: SyncOutcome<void> = { status: "completed", value: undefined, progress: { total: 0, completed: 0 } };
+  const idleOutcome: SyncOutcome<void> = {
+    status: "completed",
+    value: undefined,
+    progress: { total: 0, completed: 0 },
+  };
   if (!dbRef) {
     return idleOutcome;
   }
@@ -703,7 +714,11 @@ async function pollAllEnabledChannels(
     return idleOutcome;
   }
 
-  return syncRegistry.runSync("youtube", trigger === "manual" ? "manual" : "scheduled", (context) => pollEnabledChannelsInner(trigger, context));
+  return syncRegistry.runSync(
+    "youtube",
+    trigger === "manual" ? "manual" : "scheduled",
+    (context) => pollEnabledChannelsInner(trigger, context),
+  );
 }
 
 async function pollEnabledChannelsInner(
@@ -758,7 +773,10 @@ async function pollEnabledChannelsInner(
     if (trigger === "automatic" && isDevTestDataActive(db)) {
       break;
     }
-    const rssResult = await fetchRssCandidatesForChannel(channel, context.signal);
+    const rssResult = await fetchRssCandidatesForChannel(
+      channel,
+      context.signal,
+    );
     if (context.signal.aborted) break;
     if (rssResult.error) {
       failedChannelIds.push(channel.channel_id);
@@ -1005,7 +1023,11 @@ async function pollEnabledChannelsInner(
         unresolvedIds.add(remaining);
       }
       context.unitDone(false);
-      for (let skippedIndex = batchIndex + 1; skippedIndex < batches.length; skippedIndex += 1) {
+      for (
+        let skippedIndex = batchIndex + 1;
+        skippedIndex < batches.length;
+        skippedIndex += 1
+      ) {
         context.unitDone(false);
       }
       break;
@@ -1143,7 +1165,11 @@ async function pollEnabledChannelsInner(
           unresolvedIds.add(remaining);
         }
         context.unitDone(false);
-        for (let skippedIndex = batchIndex + 1; skippedIndex < batches.length; skippedIndex += 1) {
+        for (
+          let skippedIndex = batchIndex + 1;
+          skippedIndex < batches.length;
+          skippedIndex += 1
+        ) {
           context.unitDone(false);
         }
         break;

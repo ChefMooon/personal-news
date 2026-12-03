@@ -328,10 +328,15 @@ function YouTubeTab(): React.ReactElement {
 
   const pollButton = useSyncButton({
     keys: ["youtube"],
-    start: () => window.api.invoke(IPC.YOUTUBE_POLL_NOW) as Promise<IpcMutationResult & SyncCancelFields>,
+    start: () =>
+      window.api.invoke(IPC.YOUTUBE_POLL_NOW) as Promise<
+        IpcMutationResult & SyncCancelFields
+      >,
     onSettled: (result) => {
       if (result.cancelled) {
-        toast.info(formatStoppedNote(result.progress ?? { completed: 0, total: 0 }));
+        toast.info(
+          formatStoppedNote(result.progress ?? { completed: 0, total: 0 }),
+        );
       } else if (!result.ok) {
         toast.error(result.error ?? "Failed to run YouTube RSS poll.");
       } else {
@@ -1421,7 +1426,9 @@ function GeneralTab(): React.ReactElement {
   const [currentVersion, setCurrentVersion] = useState<string | null>(null);
   const [resettingWindowLayout, setResettingWindowLayout] = useState(false);
   const [checkingForUpdates, setCheckingForUpdates] = useState(false);
-  const [updateStatus, setUpdateStatus] = useState<UpdateStatusEvent | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatusEvent | null>(
+    null,
+  );
   const [installingUpdate, setInstallingUpdate] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [lastUpdateCheckOutcome, setLastUpdateCheckOutcome] = useState<
@@ -1513,7 +1520,10 @@ function GeneralTab(): React.ReactElement {
         : "Update available";
     }
 
-    if (status.lastCheckResult === "error" && status.failedDuring === "checking") {
+    if (
+      status.lastCheckResult === "error" &&
+      status.failedDuring === "checking"
+    ) {
       return "Update check failed.";
     }
 
@@ -1666,9 +1676,13 @@ function GeneralTab(): React.ReactElement {
     if (installingUpdate || updateStatus?.installRequested) return;
     setInstallingUpdate(true);
     try {
-      const result = (await window.api.invoke(IPC.UPDATES_INSTALL_UPDATE)) as IpcMutationResult;
+      const result = (await window.api.invoke(
+        IPC.UPDATES_INSTALL_UPDATE,
+      )) as IpcMutationResult;
       if (!result.ok) return;
-      setUpdateStatus((current) => current ? { ...current, installRequested: true } : current);
+      setUpdateStatus((current) =>
+        current ? { ...current, installRequested: true } : current,
+      );
       showUpdateToast({
         kind: "install-requested",
         title: "Install and restart requested.",
@@ -1676,7 +1690,11 @@ function GeneralTab(): React.ReactElement {
           "The app will restart if the installer starts successfully. If it remains open, restart manually and check for updates again.",
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to request update installation.");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to request update installation.",
+      );
     } finally {
       setInstallingUpdate(false);
     }
@@ -1981,30 +1999,52 @@ function GeneralTab(): React.ReactElement {
           <div className="rounded-md border px-3 py-2">
             <div className="flex items-center justify-between gap-3">
               <div>
-            <p className="text-sm">Update status</p>
-            <p className="text-xs text-muted-foreground">
-              {updateStatus?.friendlyMessage || updateStatus?.message || lastUpdateCheckOutcome || "No update checks yet in this session."}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Last check: {lastUpdateCheckOutcome ?? "No completed checks yet in this session."}
-            </p>
-            {lastUpdateCheckAtLabel ? (
-              <p className="text-xs text-muted-foreground">
-                Updated: {lastUpdateCheckAtLabel}
-              </p>
-            ) : null}
+                <p className="text-sm">Update status</p>
+                <p className="text-xs text-muted-foreground">
+                  {updateStatus?.friendlyMessage ||
+                    updateStatus?.message ||
+                    lastUpdateCheckOutcome ||
+                    "No update checks yet in this session."}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Last check:{" "}
+                  {lastUpdateCheckOutcome ??
+                    "No completed checks yet in this session."}
+                </p>
+                {lastUpdateCheckAtLabel ? (
+                  <p className="text-xs text-muted-foreground">
+                    Updated: {lastUpdateCheckAtLabel}
+                  </p>
+                ) : null}
               </div>
               {updateStatus?.downloadedReady ? (
                 <div className="flex flex-col items-end gap-1">
-                  <span className="text-xs text-muted-foreground">Downloaded update {updateStatus.downloadedVersion}</span>
+                  <span className="text-xs text-muted-foreground">
+                    Downloaded update {updateStatus.downloadedVersion}
+                  </span>
                   <div className="flex items-center gap-2">
-                    {hasReleaseNotesContent(updateStatus.downloadedReleaseNotes) ? (
-                      <Button variant="outline" size="sm" onClick={() => setWhatsNewOpen(true)}>
+                    {hasReleaseNotesContent(
+                      updateStatus.downloadedReleaseNotes,
+                    ) ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setWhatsNewOpen(true)}
+                      >
                         See what's new
                       </Button>
                     ) : null}
-                    <Button onClick={() => void installUpdate()} disabled={installingUpdate || updateStatus.installRequested}>
-                      {updateStatus.installRequested ? "Restart requested" : installingUpdate ? "Requesting..." : "Install and restart"}
+                    <Button
+                      onClick={() => void installUpdate()}
+                      disabled={
+                        installingUpdate || updateStatus.installRequested
+                      }
+                    >
+                      {updateStatus.installRequested
+                        ? "Restart requested"
+                        : installingUpdate
+                          ? "Requesting..."
+                          : "Install and restart"}
                     </Button>
                   </div>
                   {updateStatus.downloadedVersion ? (
@@ -2019,8 +2059,14 @@ function GeneralTab(): React.ReactElement {
                 </div>
               ) : null}
             </div>
-            {updateStatus?.state === "downloading" && updateStatus.downloadPercent !== undefined ? (
-              <progress className="mt-2 w-full" max={100} value={updateStatus.downloadPercent} aria-label="Update download progress" />
+            {updateStatus?.state === "downloading" &&
+            updateStatus.downloadPercent !== undefined ? (
+              <progress
+                className="mt-2 w-full"
+                max={100}
+                value={updateStatus.downloadPercent}
+                aria-label="Update download progress"
+              />
             ) : null}
           </div>
         </div>
@@ -3361,11 +3407,7 @@ export default function Settings(): React.ReactElement {
   return (
     <div className="flex flex-col h-full px-6 py-4">
       <h1 className="text-xl font-semibold mb-4">Settings</h1>
-      <Tabs
-        value={activeTab}
-        onValueChange={setActiveTab}
-        className="flex-1"
-      >
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1">
         <TabsList>
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="features">Features</TabsTrigger>

@@ -13,7 +13,9 @@ export function resolveTrackedTeamSide(
 ): "home" | "away" | null {
   if (leagueId && leagueId !== game.leagueId) return null;
 
-  const identity = game.trackedTeamIdentities?.find((item) => item.teamId === teamId);
+  const identity = game.trackedTeamIdentities?.find(
+    (item) => item.teamId === teamId,
+  );
   if (leagueId === game.leagueId && identity) {
     return identity.side;
   }

@@ -19,11 +19,7 @@ import {
 } from "./ui/tooltip";
 
 export type UpdateToastKind =
-  | "available"
-  | "ready"
-  | "install-requested"
-  | "up-to-date"
-  | "error";
+  "available" | "ready" | "install-requested" | "up-to-date" | "error";
 
 export interface UpdateToastOptions {
   kind: UpdateToastKind;
@@ -50,13 +46,10 @@ const icons = {
 
 export function showUpdateToast(options: UpdateToastOptions): string | number {
   const { duration, ...toastOptions } = options;
-  return toast.custom(
-    (id) => <UpdateToast id={id} {...toastOptions} />,
-    {
-      duration,
-      className: "w-[min(420px,calc(100vw-1.5rem))]",
-    },
-  );
+  return toast.custom((id) => <UpdateToast id={id} {...toastOptions} />, {
+    duration,
+    className: "w-[min(420px,calc(100vw-1.5rem))]",
+  });
 }
 
 export function UpdateToast({
@@ -87,13 +80,24 @@ export function UpdateToast({
       data-update-toast={kind}
       className="flex w-full items-start gap-3 rounded-lg border bg-card p-4 text-card-foreground shadow-lg"
     >
-      <div data-update-toast-icon="true" className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+      <div
+        data-update-toast-icon="true"
+        className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground"
+      >
         <Icon aria-hidden="true" className="size-4" />
       </div>
       <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
-        <div data-update-toast-title="true" className="text-sm font-semibold leading-snug">{title}</div>
+        <div
+          data-update-toast-title="true"
+          className="text-sm font-semibold leading-snug"
+        >
+          {title}
+        </div>
         {description != null && (
-          <div data-update-toast-description="true" className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          <div
+            data-update-toast-description="true"
+            className="mt-1 text-sm leading-relaxed text-muted-foreground"
+          >
             {description}
           </div>
         )}

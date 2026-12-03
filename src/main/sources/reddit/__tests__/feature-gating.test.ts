@@ -64,7 +64,11 @@ beforeEach(() => {
   integrationState.windows.length = 0;
   integrationState.notifySavedPostsSync.mockClear();
   integrationState.pollNtfy.mockReset();
-  integrationState.pollNtfy.mockResolvedValue({ postsIngested: 0, messagesReceived: 0, linkOnlyCount: 0 });
+  integrationState.pollNtfy.mockResolvedValue({
+    postsIngested: 0,
+    messagesReceived: 0,
+    linkOnlyCount: 0,
+  });
   db = new Database(":memory:");
 });
 
@@ -116,19 +120,27 @@ describe("Saved Posts feature gating", () => {
     const send = vi.fn();
     integrationState.windows.push({ webContents: { send } });
     RedditModule.initialize(db);
-    integrationState.pollNtfy.mockImplementation(async (_database, _trigger, context) => {
-      context.setTotal(2);
-      context.unitDone(true);
-      syncRegistry.cancel("saved_posts");
-      return { postsIngested: 1, messagesReceived: 2, linkOnlyCount: 0 };
-    });
+    integrationState.pollNtfy.mockImplementation(
+      async (_database, _trigger, context) => {
+        context.setTotal(2);
+        context.unitDone(true);
+        syncRegistry.cancel("saved_posts");
+        return { postsIngested: 1, messagesReceived: 2, linkOnlyCount: 0 };
+      },
+    );
 
-    await expect(triggerNtfyPoll()).resolves.toMatchObject({ cancelled: true, postsIngested: 1 });
-    expect(integrationState.notifySavedPostsSync).toHaveBeenCalledWith(1);
-    expect(send).toHaveBeenCalledWith(IPC.REDDIT_NTFY_INGEST_COMPLETE, expect.objectContaining({
+    await expect(triggerNtfyPoll()).resolves.toMatchObject({
+      cancelled: true,
       postsIngested: 1,
-      error: undefined,
-      summary: null,
-    }));
+    });
+    expect(integrationState.notifySavedPostsSync).toHaveBeenCalledWith(1);
+    expect(send).toHaveBeenCalledWith(
+      IPC.REDDIT_NTFY_INGEST_COMPLETE,
+      expect.objectContaining({
+        postsIngested: 1,
+        error: undefined,
+        summary: null,
+      }),
+    );
   });
 });

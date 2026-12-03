@@ -9,6 +9,10 @@ import {
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import {
+  expectedWindowsInstaller,
+  verifyWindowsArtifacts,
+} from "./verify-windows-artifacts.mjs";
 
 const ROOT = process.cwd();
 const DIST_DIR = path.join(ROOT, "dist");
@@ -85,14 +89,16 @@ function assertPathExists(targetPath, message) {
 }
 
 function findInstallerPath() {
-  const entries = readdirSync(DIST_DIR);
-  const setupFile = entries.find((entry) => /-Setup-x64\.exe$/i.test(entry));
-  if (!setupFile) {
-    throw new Error(
-      "Expected Windows setup executable was not found under dist/.",
-    );
-  }
-  return path.join(DIST_DIR, setupFile);
+  const packageConfig = JSON.parse(
+    readFileSync(path.join(ROOT, "package.json"), "utf8"),
+  );
+  const releaseConfig = JSON.parse(
+    readFileSync(path.join(ROOT, "release.config.json"), "utf8"),
+  );
+  return path.join(
+    DIST_DIR,
+    expectedWindowsInstaller(packageConfig, releaseConfig),
+  );
 }
 
 function verifyIcoDimensions(iconPath) {
@@ -123,7 +129,7 @@ function verifyIcoDimensions(iconPath) {
   }
 }
 
-function verifySmokeReport() {
+function verifySmokeReport(expectedDbPath) {
   assertPathExists(SMOKE_OUTPUT_PATH, "Smoke test report missing.");
   const reportRaw = readFileSync(SMOKE_OUTPUT_PATH, "utf-8");
   const report = JSON.parse(reportRaw);
@@ -141,6 +147,9 @@ function verifySmokeReport() {
 
   if (!report.dbPath || typeof report.dbPath !== "string") {
     throw new Error("Smoke report is missing dbPath.");
+  }
+  if (path.resolve(report.dbPath) !== path.resolve(expectedDbPath)) {
+    throw new Error(`Smoke test used an unexpected database: ${report.dbPath}`);
   }
 
   if (!existsSync(report.dbPath)) {
@@ -194,6 +203,8 @@ function runPackagedSmokeTest() {
         env: {
           ...process.env,
           APPDATA: smokeAppData,
+          LOCALAPPDATA: smokeAppData,
+          PERSONAL_NEWS_SMOKE_PROFILE: smokeAppData,
           PERSONAL_NEWS_DB_PATH: smokeDbPath,
         },
         stdio: "inherit",
@@ -232,16 +243,21 @@ function runPackagedSmokeTest() {
       );
     }
 
-    verifySmokeReport();
+    verifySmokeReport(smokeDbPath);
   } finally {
     rmSync(smokeAppData, { recursive: true, force: true });
   }
 }
 
-function verifyBuildOutputs() {
+function verifyBuildOutputs(buildStartedAt) {
   assertPathExists(DIST_DIR, "dist/ directory was not created.");
   const installerPath = findInstallerPath();
   assertPathExists(installerPath, "Windows installer executable missing.");
+  verifyWindowsArtifacts(
+    DIST_DIR,
+    path.basename(installerPath),
+    buildStartedAt,
+  );
 
   assertPathExists(WIN_UNPACKED_DIR, "win-unpacked/ directory missing.");
   assertPathExists(EXE_PATH, "Packed app executable missing.");
@@ -278,12 +294,15 @@ function main() {
 
   mkdirSync(DIST_DIR, { recursive: true });
 
+  run("node", ["--test", "scripts/verify-windows-artifacts.test.mjs"]);
   run("npm", ["run", "generate:icons", "--", "--check"]);
   run("npm", ["run", "build"]);
+  const buildStartedAt = Date.now();
   run("npm", ["run", "build:win", "--", "--publish=never"]);
 
-  verifyBuildOutputs();
+  verifyBuildOutputs(buildStartedAt);
   runPackagedSmokeTest();
+  run("node", ["--test", "scripts/test-packaged-smoke.mjs"]);
 
   console.log("\nProduction build verification passed for Windows.");
 }

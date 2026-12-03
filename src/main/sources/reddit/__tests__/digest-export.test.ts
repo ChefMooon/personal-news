@@ -199,10 +199,14 @@ describe("reddit digest export", () => {
 
   it("formats default export filename as reddit-digest-export-YYYY-MM-DD.json", () => {
     expect(
-      getRedditDigestExportDefaultFilename(new Date("2026-12-01T23:59:59.000Z")),
+      getRedditDigestExportDefaultFilename(
+        new Date("2026-12-01T23:59:59.000Z"),
+      ),
     ).toBe("reddit-digest-export-2026-12-01.json");
     expect(
-      getRedditDigestExportDefaultFilename(new Date("2026-01-05T00:00:00.000Z")),
+      getRedditDigestExportDefaultFilename(
+        new Date("2026-01-05T00:00:00.000Z"),
+      ),
     ).toBe("reddit-digest-export-2026-01-05.json");
   });
 });

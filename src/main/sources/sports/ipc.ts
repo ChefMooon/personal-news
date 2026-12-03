@@ -190,7 +190,12 @@ export function registerSportsIpcHandlers(
 
   ipcMain.handle(
     IPC.SPORTS_REFRESH,
-    async (_event, args: { sport: string }): Promise<IpcMutationResult & import("../../../shared/sync").SyncCancelFields> => {
+    async (
+      _event,
+      args: { sport: string },
+    ): Promise<
+      IpcMutationResult & import("../../../shared/sync").SyncCancelFields
+    > => {
       try {
         const outcome = await refreshSportsData(args.sport, true);
         return { ok: true, error: null, ...cancelFields(outcome) };
@@ -208,7 +213,12 @@ export function registerSportsIpcHandlers(
 
   ipcMain.handle(
     IPC.SPORTS_REFRESH_BADGES,
-    async (_event, args: { sport: string }): Promise<IpcMutationResult & import("../../../shared/sync").SyncCancelFields> => {
+    async (
+      _event,
+      args: { sport: string },
+    ): Promise<
+      IpcMutationResult & import("../../../shared/sync").SyncCancelFields
+    > => {
       try {
         const outcome = await refreshSportsBadges(args.sport, true);
         return { ok: true, error: null, ...cancelFields(outcome) };

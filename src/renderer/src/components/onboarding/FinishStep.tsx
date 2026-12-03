@@ -114,10 +114,7 @@ export function FinishStep({
       {snapshot ? (
         <div className="space-y-4">
           <section aria-labelledby="onboarding-ready-heading">
-            <h3
-              id="onboarding-ready-heading"
-              className="text-sm font-semibold"
-            >
+            <h3 id="onboarding-ready-heading" className="text-sm font-semibold">
               Ready
             </h3>
             {readyFeatures.length > 0 ? (
@@ -174,10 +171,7 @@ export function FinishStep({
       </section>
       <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 bg-background py-2">
         {hasReleaseNotesContent(releaseNotes?.notes) ? (
-          <Button
-            variant="outline"
-            onClick={() => setWhatsNewOpen(true)}
-          >
+          <Button variant="outline" onClick={() => setWhatsNewOpen(true)}>
             What's in this version
           </Button>
         ) : null}

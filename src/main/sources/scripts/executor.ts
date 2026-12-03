@@ -62,21 +62,27 @@ export function runScript(
   onOutput: (chunk: ScriptOutputChunk) => void,
   activeMap: Map<number, ActiveRun>,
 ): Promise<ScriptRunCompletion> {
-  if (!isValidScriptExecutionInput({
-    id: script.id,
-    filePath: script.file_path,
-    interpreter: script.interpreter,
-    args: script.args,
-    extraArgs: options.extraArgs,
-  })) {
+  if (
+    !isValidScriptExecutionInput({
+      id: script.id,
+      filePath: script.file_path,
+      interpreter: script.interpreter,
+      args: script.args,
+      extraArgs: options.extraArgs,
+    })
+  ) {
     return Promise.reject(new Error("Script execution settings are invalid."));
   }
   try {
     if (!statSync(script.file_path).isFile()) {
-      return Promise.reject(new Error("Script file does not exist or is not a regular file."));
+      return Promise.reject(
+        new Error("Script file does not exist or is not a regular file."),
+      );
     }
   } catch {
-    return Promise.reject(new Error("Script file does not exist or is not a regular file."));
+    return Promise.reject(
+      new Error("Script file does not exist or is not a regular file."),
+    );
   }
   return new Promise((resolve) => {
     const args = [...parseArgString(script.args), ...options.extraArgs];

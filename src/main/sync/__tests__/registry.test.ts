@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { SyncRegistry, SyncStoppingError, abortableDelay, cancelFields, isAbortError, raceWithAbort, throwIfAborted,
+import {
+  SyncRegistry,
+  SyncStoppingError,
+  abortableDelay,
+  cancelFields,
+  isAbortError,
+  raceWithAbort,
+  throwIfAborted,
 } from "../registry";
 
 describe("SyncRegistry", () => {
@@ -11,7 +18,10 @@ describe("SyncRegistry", () => {
       expect(context.progress).toEqual({ completed: 0, total: 0 });
       return 7;
     });
-    await expect(run).resolves.toMatchObject({ status: "completed", value: 7, progress: { completed: 0, total: 0 },
+    await expect(run).resolves.toMatchObject({
+      status: "completed",
+      value: 7,
+      progress: { completed: 0, total: 0 },
     });
     expect(snapshots).toEqual([1, 2]);
     expect(registry.getSnapshot()).toEqual({ seq: 2, runs: [] });
@@ -76,28 +86,39 @@ describe("SyncRegistry", () => {
   it("joins manual runs and skips scheduled work for the same key", async () => {
     const registry = new SyncRegistry();
     let finish!: (value: number) => void;
-    const work = new Promise<number>((resolve) => { finish = resolve; });
+    const work = new Promise<number>((resolve) => {
+      finish = resolve;
+    });
     const first = registry.runSync("weather", "manual", () => work);
-    const joined = registry.runSync("weather", "manual", () => Promise.resolve(99),
+    const joined = registry.runSync("weather", "manual", () =>
+      Promise.resolve(99),
     );
-    expect(await registry.runSync("weather", "scheduled", () => Promise.resolve(1)),
+    expect(
+      await registry.runSync("weather", "scheduled", () => Promise.resolve(1)),
     ).toEqual({ status: "skipped", reason: "already-running" });
-    expect(await registry.runSync("youtube", "scheduled", () => Promise.resolve(1)),
+    expect(
+      await registry.runSync("youtube", "scheduled", () => Promise.resolve(1)),
     ).toMatchObject({ status: "completed", value: 1 });
     finish(3);
     expect(await joined).toEqual(await first);
-    expect(await registry.runSync("weather", "scheduled", () => Promise.resolve(4)),
+    expect(
+      await registry.runSync("weather", "scheduled", () => Promise.resolve(4)),
     ).toMatchObject({ status: "completed", value: 4 });
   });
 
   it("lets an initial running broadcast reentrantly join the actual run promise", async () => {
     const registry = new SyncRegistry();
     let release!: (value: number) => void;
-    const work = new Promise<number>((resolve) => { release = resolve; });
+    const work = new Promise<number>((resolve) => {
+      release = resolve;
+    });
     let joined: Promise<unknown> | undefined;
     registry.subscribe((snapshot) => {
-      if (snapshot.runs.some((run) => run.key === "weather" && run.status === "running",
-        )) {
+      if (
+        snapshot.runs.some(
+          (run) => run.key === "weather" && run.status === "running",
+        )
+      ) {
         joined = registry.runSync("weather", "manual", async () => 99);
       }
     });
@@ -111,10 +132,13 @@ describe("SyncRegistry", () => {
   it("lets a setTotal broadcast reentrantly join the actual run promise", async () => {
     const registry = new SyncRegistry();
     let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     let joined: Promise<unknown> | undefined;
     registry.subscribe((snapshot) => {
-      if (snapshot.seq === 2) joined = registry.runSync("weather", "manual", async () => 99);
+      if (snapshot.seq === 2)
+        joined = registry.runSync("weather", "manual", async () => 99);
     });
     const original = registry.runSync("weather", "manual", async (context) => {
       context.setTotal(1);
@@ -131,10 +155,16 @@ describe("SyncRegistry", () => {
   it("rejects manual joining after a run starts stopping", async () => {
     const registry = new SyncRegistry();
     let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
-    const run = registry.runSync("weather", "manual", async ({ signal }) => { await held; throwIfAborted(signal); });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const run = registry.runSync("weather", "manual", async ({ signal }) => {
+      await held;
+      throwIfAborted(signal);
+    });
     expect(registry.cancel("weather")).toBe(true);
-    expect(() => registry.runSync("weather", "manual", async () => undefined),
+    expect(() =>
+      registry.runSync("weather", "manual", async () => undefined),
     ).toThrow(SyncStoppingError);
     release();
     await expect(run).resolves.toMatchObject({ status: "cancelled" });
@@ -143,11 +173,19 @@ describe("SyncRegistry", () => {
   it("marks runs stopping, aborts them, and supports bulk cancellation and abortAll", async () => {
     const registry = new SyncRegistry();
     const seen: boolean[] = [];
-    const makeRun = (key: "weather" | "youtube") => registry.runSync(key, "manual", async ({ signal }) => {
-      await new Promise<void>((resolve) => signal.addEventListener("abort", () => { seen.push(signal.aborted); resolve(); }, { once: true },
+    const makeRun = (key: "weather" | "youtube") =>
+      registry.runSync(key, "manual", async ({ signal }) => {
+        await new Promise<void>((resolve) =>
+          signal.addEventListener(
+            "abort",
+            () => {
+              seen.push(signal.aborted);
+              resolve();
+            },
+            { once: true },
           ),
         );
-    });
+      });
     const weather = makeRun("weather");
     const youtube = makeRun("youtube");
     expect(registry.cancelMany(["weather"])).toEqual(["weather"]);
@@ -160,31 +198,59 @@ describe("SyncRegistry", () => {
   it("reports cancellation after partial work and completion when all units committed", async () => {
     const registry = new SyncRegistry();
     let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
-    const partial = registry.runSync("weather", "manual", async (ctx) => { ctx.setTotal(3); ctx.unitDone(); await held; return "partial"; });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const partial = registry.runSync("weather", "manual", async (ctx) => {
+      ctx.setTotal(3);
+      ctx.unitDone();
+      await held;
+      return "partial";
+    });
     registry.cancel("weather");
     release();
     const partialOutcome = await partial;
-    expect(partialOutcome).toMatchObject({ status: "cancelled", value: "partial", progress: { total: 3, completed: 1 },
+    expect(partialOutcome).toMatchObject({
+      status: "cancelled",
+      value: "partial",
+      progress: { total: 3, completed: 1 },
     });
-    expect(cancelFields(partialOutcome)).toEqual({ cancelled: true, progress: { total: 3, completed: 1 },
+    expect(cancelFields(partialOutcome)).toEqual({
+      cancelled: true,
+      progress: { total: 3, completed: 1 },
     });
 
     let releaseComplete!: () => void;
-    const done = new Promise<void>((resolve) => { releaseComplete = resolve; });
-    const complete = registry.runSync("youtube", "manual", async (ctx) => { ctx.setTotal(1); ctx.unitDone(); await done; return "all"; });
+    const done = new Promise<void>((resolve) => {
+      releaseComplete = resolve;
+    });
+    const complete = registry.runSync("youtube", "manual", async (ctx) => {
+      ctx.setTotal(1);
+      ctx.unitDone();
+      await done;
+      return "all";
+    });
     registry.cancel("youtube");
     releaseComplete();
-    await expect(complete).resolves.toMatchObject({ status: "completed", value: "all", progress: { total: 1, completed: 1 },
+    await expect(complete).resolves.toMatchObject({
+      status: "completed",
+      value: "all",
+      progress: { total: 1, completed: 1 },
     });
   });
 
   it("converts abort failures to cancellation and propagates ordinary errors after cleanup", async () => {
     const registry = new SyncRegistry();
-    await expect(registry.runSync("weather", "manual", async () => { throw new DOMException("aborted", "AbortError"); }),
+    await expect(
+      registry.runSync("weather", "manual", async () => {
+        throw new DOMException("aborted", "AbortError");
+      }),
     ).rejects.toMatchObject({ name: "AbortError" });
     const failure = new Error("network failure");
-    await expect(registry.runSync("youtube", "manual", async () => { throw failure; }),
+    await expect(
+      registry.runSync("youtube", "manual", async () => {
+        throw failure;
+      }),
     ).rejects.toBe(failure);
     expect(registry.getSnapshot().runs).toEqual([]);
   });
@@ -192,7 +258,9 @@ describe("SyncRegistry", () => {
   it("broadcasts idle cleanup before resolving the run", async () => {
     const registry = new SyncRegistry();
     let emptyAtResolve = false;
-    registry.subscribe((snapshot) => { if (snapshot.runs.length === 0) emptyAtResolve = true; });
+    registry.subscribe((snapshot) => {
+      if (snapshot.runs.length === 0) emptyAtResolve = true;
+    });
     await registry.runSync("weather", "manual", async () => "ok");
     expect(emptyAtResolve).toBe(true);
   });
@@ -200,7 +268,8 @@ describe("SyncRegistry", () => {
 
 describe("sync abort helpers", () => {
   it("classifies and throws abort errors", () => {
-    expect(isAbortError(new DOMException("cancelled", "AbortError"))).toBe(true,
+    expect(isAbortError(new DOMException("cancelled", "AbortError"))).toBe(
+      true,
     );
     expect(isAbortError(new Error("other"))).toBe(false);
     const controller = new AbortController();

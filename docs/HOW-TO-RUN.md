@@ -260,14 +260,18 @@ This command performs all required checks:
 
 - Runs `npm run build`
 - Runs Windows packaging (`npm run build:win -- --publish=never`)
-- Verifies expected artifacts in `dist/`
+- Verifies the freshly built versioned installer, blockmap, and update metadata in `dist/`
+- Runs the artifact validation regression tests and, after packaging, the smoke failure-path regression test
 - Verifies bundled migrations exist in packaged resources
 - Verifies `better-sqlite3` native binary exists in packaged output
 - Launches packaged app smoke mode and validates DB initialization + schema migration state
 
-Smoke results are written to `dist/smoke-test-report.json`.
+Smoke results are written to `dist/smoke-test-report.json`. The smoke run uses
+a temporary profile, cache, database, and instance lock, so it can run while
+the installed app is open without using its profile. Generated harness
+artifacts and the local `.venv` are excluded from the packaged application.
 
-This is the current verified Windows pre-release workflow for the repository. The Electron window opens automatically during smoke mode. No external services or API keys are required for the smoke test itself.
+This is the current verified Windows pre-release workflow for the repository. Smoke mode exits after its database and bundled-content checks, without opening the dashboard. No external services or API keys are required for the smoke test itself.
 
 The verification also checks that generated icon assets are current and that
 the packaged ICO contains the expected Windows sizes. After installing a new

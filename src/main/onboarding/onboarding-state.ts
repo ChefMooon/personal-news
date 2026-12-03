@@ -3,10 +3,7 @@ import {
   ONBOARDING_COMPLETED_KEY,
 } from "../db/onboarding-baseline";
 import { getSetting, setSetting } from "../settings/store";
-import {
-  FEATURE_IDS,
-  isFeatureId,
-} from "../../shared/feature-manifest";
+import { FEATURE_IDS, isFeatureId } from "../../shared/feature-manifest";
 import type {
   IpcMutationResult,
   OnboardingState,

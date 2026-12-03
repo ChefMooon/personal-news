@@ -70,14 +70,9 @@ describe("feature dispatcher", () => {
     persistedValue = "true";
 
     expect(() =>
-      dispatchFeatureEnabledChangeWithRollback(
-        "weather",
-        true,
-        false,
-        () => {
-          persistedValue = "false";
-        },
-      ),
+      dispatchFeatureEnabledChangeWithRollback("weather", true, false, () => {
+        persistedValue = "false";
+      }),
     ).toThrow("Failed to enable weather: hook failed");
     expect(persistedValue).toBe("false");
   });

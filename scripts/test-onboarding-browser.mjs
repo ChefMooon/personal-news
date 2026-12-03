@@ -67,13 +67,22 @@ async function verifyWizardFlow(url) {
     currentReleaseNotes: {
       version: "99.0.0",
       notes: {
-        sections: [{
-          heading: "Added",
-          blocks: [{
-            type: "list",
-            items: [{ inline: [{ type: "text", value: "Example item" }], children: [] }],
-          }],
-        }],
+        sections: [
+          {
+            heading: "Added",
+            blocks: [
+              {
+                type: "list",
+                items: [
+                  {
+                    inline: [{ type: "text", value: "Example item" }],
+                    children: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
       },
     },
     settingsOverrides: {
@@ -90,9 +99,9 @@ async function verifyWizardFlow(url) {
     });
     await wizardDialog.waitFor();
     assert(
-      (await page.getByRole("switch", { name: "Use YouTube" }).getAttribute(
-        "aria-checked",
-      )) === "false",
+      (await page
+        .getByRole("switch", { name: "Use YouTube" })
+        .getAttribute("aria-checked")) === "false",
       "YouTube should be unchecked by default",
     );
     assert(
@@ -110,8 +119,9 @@ async function verifyWizardFlow(url) {
       );
     }
     assert(
-      (await page.getByRole("switch", { name: "Use Reddit Digest" }).count()) ===
-        0 &&
+      (await page
+        .getByRole("switch", { name: "Use Reddit Digest" })
+        .count()) === 0 &&
         (await wizardDialog
           .getByText("Reddit Digest", { exact: true })
           .count()) === 0,
@@ -139,9 +149,12 @@ async function verifyWizardFlow(url) {
       .waitFor();
     await page.getByLabel("Search for a city").fill("Testville");
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await page.getByText("Testville, Test County, Testland", { exact: true }).waitFor();
+    await page
+      .getByText("Testville, Test County, Testland", { exact: true })
+      .waitFor();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await page.getByRole("region", { name: "Saved locations" })
+    await page
+      .getByRole("region", { name: "Saved locations" })
       .getByText("Testville, Test County, Testland", { exact: true })
       .waitFor();
     await wizardDialog.getByRole("button", { name: "Continue" }).click();
@@ -149,24 +162,25 @@ async function verifyWizardFlow(url) {
     await page.getByLabel("Search for a team").fill("Tigers");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.getByText("Testville Tigers", { exact: true }).waitFor();
-    await page.getByRole("region", { name: "Team search results" })
+    await page
+      .getByRole("region", { name: "Team search results" })
       .getByRole("button", { name: "Add", exact: true })
       .click();
-    await page.getByRole("region", { name: "Added teams" })
+    await page
+      .getByRole("region", { name: "Added teams" })
       .getByText("Testville Tigers", { exact: false })
       .waitFor();
     await wizardDialog.getByRole("button", { name: "Continue" }).click();
 
     await page.getByLabel("YouTube Data API key").fill("test-api-key");
     await page.getByRole("button", { name: "Save key" }).click();
-    await page
-      .getByLabel("Add a channel (URL, handle, or ID)")
-      .waitFor();
+    await page.getByLabel("Add a channel (URL, handle, or ID)").waitFor();
     await page
       .getByLabel("Add a channel (URL, handle, or ID)")
       .fill("@testchannel");
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    await page.getByRole("region", { name: "YouTube channels" })
+    await page
+      .getByRole("region", { name: "YouTube channels" })
       .getByText("Test Channel", { exact: true })
       .waitFor();
     await wizardDialog.getByRole("button", { name: "Continue" }).click();
@@ -275,7 +289,10 @@ async function verifyWizardFlow(url) {
           call.channel === "settings:completeOnboarding",
       ),
     );
-    assert(calls.length === 2, `Expected completion retry, got ${calls.length} calls`);
+    assert(
+      calls.length === 2,
+      `Expected completion retry, got ${calls.length} calls`,
+    );
     await page.reload();
     await page.locator("[data-dashboard-tab-id]").first().waitFor();
     await page.waitForTimeout(150);
@@ -484,9 +501,7 @@ async function verifySkippedDetailsAndEmptyStates(url) {
       .first()
       .waitFor();
 
-    const calls = await page.evaluate(() => [
-      ...window.__rendererBrowserCalls,
-    ]);
+    const calls = await page.evaluate(() => [...window.__rendererBrowserCalls]);
     assert(
       !calls.some(
         (call) =>
@@ -545,8 +560,9 @@ async function verifyDefaultSelectionSummary(url) {
       `Off features were not listed: ${offText}`,
     );
     assert(
-      (await page.getByRole("button", { name: "What's in this version" }).count()) ===
-        0,
+      (await page
+        .getByRole("button", { name: "What's in this version" })
+        .count()) === 0,
       "The release-notes button must be hidden when notes are null",
     );
 
@@ -654,8 +670,9 @@ async function verifyInterruptedWizardResumesSelection(url) {
       );
     }
     assert(
-      (await page.getByRole("switch", { name: "Use Reddit Digest" }).count()) ===
-        0,
+      (await page
+        .getByRole("switch", { name: "Use Reddit Digest" })
+        .count()) === 0,
       "Deprecated Reddit Digest must not appear after reloading",
     );
     assert(
@@ -756,7 +773,9 @@ try {
     }
   }
   const failed = results.filter((result) => !result.ok);
-  console.log(`${results.length - failed.length}/${results.length} onboarding browser scenarios passed`);
+  console.log(
+    `${results.length - failed.length}/${results.length} onboarding browser scenarios passed`,
+  );
   if (failed.length > 0) process.exitCode = 1;
 } catch (error) {
   console.error(error);

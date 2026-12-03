@@ -2,11 +2,7 @@ import React from "react";
 import { cn } from "../lib/utils";
 import { formatAbsoluteTime } from "../lib/time";
 import { RelativeTime } from "./RelativeTime";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "./ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 interface SavedTimeLabelProps {
   unixTimestamp: number;
