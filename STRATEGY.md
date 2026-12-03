@@ -39,6 +39,3 @@ Done when: a release runs through /release-update with the changelog, version an
 - The current version is 1.6.2 (package.json).
 - The renderer sandbox is disabled (`sandbox: false`, src/main/index.ts:628, docs/SECURITY.md).
 - Development requires Node.js 22.12 or later (AGENTS.md).
-
-## Backlog
-The backlog is maintained outside this repository.
