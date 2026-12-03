@@ -7,11 +7,12 @@
 //
 // Output: docs/images/dashboard-light.png and docs/images/dashboard-dark.png
 // Edit SHOWCASE_LAYOUT below to change what the screenshots show.
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { chromium } from "playwright";
+import { installRendererBrowserApi, loadRendererBrowserFixtures } from "./renderer-browser-shared.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outputDir = path.join(root, "docs", "images");
@@ -35,6 +36,7 @@ const server = await createServer({
   server: { host: "127.0.0.1", port: 0, strictPort: true },
 });
 let browser;
+const captures = new Map();
 
 try {
   await server.listen();
@@ -86,6 +88,8 @@ try {
     },
   };
 
+  const fixtures = await loadRendererBrowserFixtures(server, Date.parse("2026-06-15T12:00:00Z"));
+  const initScript = `(${installRendererBrowserApi.toString()})(${JSON.stringify(fixtures)});`;
   await mkdir(outputDir, { recursive: true });
   browser = await chromium.launch({ headless: true });
   if (process.argv.includes("--features")) {
@@ -96,16 +100,7 @@ try {
     });
     // Override only the mocked browser API; these examples never reach Electron.
     await context.route("**/__renderer-browser/init.js", async (route) => {
-      // The fixture factory runs in Vite's process, so freeze its clock too.
-      const realNow = Date.now;
-      let response;
-      try {
-        Date.now = () => Date.parse("2026-06-15T12:00:00Z");
-        response = await route.fetch();
-      } finally {
-        Date.now = realNow;
-      }
-      const script = await response.text();
+      const script = initScript;
       const examples = [
         {
           id: 1,
@@ -139,7 +134,7 @@ try {
         },
       ];
       await route.fulfill({
-        response,
+        contentType: "text/javascript",
         body: `${script}
 ;{ const original = window.api.invoke; window.api.invoke = async (channel, ...args) => {
   if (channel === "scripts:getAll") return ${JSON.stringify(examples)};
@@ -156,7 +151,7 @@ try {
       });
     });
     const page = await context.newPage();
-    await page.clock.install({ time: new Date("2026-06-15T12:00:00Z") });
+    await page.clock.setFixedTime(new Date("2026-06-15T12:00:00Z"));
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     for (const [name, route] of [
@@ -173,7 +168,7 @@ try {
       });
       await page.locator("main").first().waitFor();
       await page.evaluate(() => document.fonts.ready);
-      await page.clock.runFor(2000);
+      await page.waitForTimeout(2000);
       if (name === "saved-posts") {
         const skip = page.getByRole("button", { name: "Skip Setup" });
         if (await skip.isVisible()) await skip.click();
@@ -219,7 +214,11 @@ try {
           JSON.stringify(value),
         );
       }, scenario);
+      await context.route("**/__renderer-browser/init.js", (route) =>
+        route.fulfill({ contentType: "text/javascript", body: initScript }),
+      );
       const page = await context.newPage();
+      await page.clock.setFixedTime(new Date("2026-06-15T12:00:00Z"));
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`http://127.0.0.1:${port}/`, {
@@ -233,15 +232,26 @@ try {
         throw new Error(`Expected ${theme} theme, got ${resolved}`);
       // Let widgets finish loading and animating before capture.
       await page.waitForLoadState("networkidle");
-      await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
-      const file = path.join(outputDir, `dashboard-${theme}.png`);
-      await page.screenshot({ path: file, fullPage: false });
+      await page.waitForTimeout(1500);
+      captures.set(theme, await page.screenshot({ fullPage: false }));
       if (errors.length)
         throw new Error(`Page errors (${theme}): ${errors.join("; ")}`);
-      console.log(`Saved ${path.relative(root, file)}`);
       await context.close();
     }
 } finally {
   await browser?.close();
   await server.close();
+}
+
+if (captures.size) {
+  const dimensions = (png) => [png.readUInt32BE(16), png.readUInt32BE(20)];
+  const light = dimensions(captures.get("light"));
+  const dark = dimensions(captures.get("dark"));
+  if (light[0] !== dark[0] || light[1] !== dark[1])
+    throw new Error(`Dashboard screenshot dimensions differ: light ${light.join("x")}, dark ${dark.join("x")}`);
+  for (const [theme, png] of captures) {
+    const file = path.join(outputDir, `dashboard-${theme}.png`);
+    await writeFile(file, png);
+    console.log(`Saved ${path.relative(root, file)} (${light.join("x")})`);
+  }
 }

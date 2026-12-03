@@ -8,7 +8,11 @@ See [Security and privacy](docs/SECURITY.md) for information about local storage
 
 ## Screenshots
 
-![Personal News Dashboard light theme](docs/images/dashboard-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/dashboard-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./docs/images/dashboard-light.png">
+  <img src="./docs/images/dashboard-light.png" alt="Personal News Dashboard showing the weather, sports, astronomy, saved posts and YouTube widgets">
+</picture>
 
 [More screenshots](docs/screenshots.md)
 

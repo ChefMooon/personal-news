@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export async function loadRendererBrowserFixtures(vite) {
+export async function loadRendererBrowserFixtures(vite, now = Date.now()) {
   const source = (file) =>
     path.join(root, "src", "main", "dev-test-data", file).replaceAll("\\", "/");
   const shared = await vite.ssrLoadModule(
@@ -26,7 +26,7 @@ export async function loadRendererBrowserFixtures(vite) {
   const dashboardLayout = await vite.ssrLoadModule(
     source("definitions/dashboard-layout.ts"),
   );
-  const fixtureContext = context.createFixtureContext(Date.now());
+  const fixtureContext = context.createFixtureContext(now);
   const youtubeData = youtube.buildYouTubeFixtures(fixtureContext);
   const posts = reddit.buildRedditDigestFixtures(fixtureContext);
   const savedPosts = saved.buildSavedPostFixtures(fixtureContext);
