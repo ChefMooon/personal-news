@@ -228,7 +228,7 @@ SQLite runs in WAL mode through `better-sqlite3`; schema and migrations are in [
 | [architecture/data-model.md](architecture/data-model.md)             | SQLite schema, migrations, constraints      |
 | [architecture/frontend.md](architecture/frontend.md)                 | Routing, providers, dashboard grid, widgets |
 | [architecture/ntfy-module.md](architecture/ntfy-module.md)           | ntfy polling and Saved Posts ingest         |
-| [ui-ux.md](ui-ux.md)                                                 | UI and UX conventions                       |
+| [DESIGN.md](DESIGN.md)                                                 | UI and UX conventions                       |
 | [tech-notes.md](tech-notes.md)                                       | Implementation notes and gotchas            |
 | [data-sources.md](data-sources.md)                                   | Per-source behavior specification           |
 | [dashboard-sports-data-sources.md](dashboard-sports-data-sources.md) | Sports providers and merge flow             |

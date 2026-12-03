@@ -1,7 +1,7 @@
 # Sports Widget Plan
 
 **Status:** Proposed
-**Related Docs:** [ui-ux.md](../ui-ux.md) | [widget-settings-spec.md](../widget-settings-spec.md) | [architecture/ipc.md](../architecture/ipc.md)
+**Related Docs:** [DESIGN.md](../DESIGN.md) | [widget-settings-spec.md](../widget-settings-spec.md) | [architecture/ipc.md](../architecture/ipc.md)
 
 ---
 

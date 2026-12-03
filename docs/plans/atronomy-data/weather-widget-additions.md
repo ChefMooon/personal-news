@@ -3,7 +3,7 @@
 **Project:** personal-news<br>
 **Status:** Finalized for implementation planning<br>
 **Scope:** `WeatherWidget` astronomy strip and forecast-control cleanup<br>
-**Related docs:** [astronomy-backend.md](./astronomy-backend.md) | [astronomy-data.md](./astronomy-data.md) | [widget-settings-spec.md](../../widget-settings-spec.md) | [ui-ux.md](../../ui-ux.md)
+**Related docs:** [astronomy-backend.md](./astronomy-backend.md) | [astronomy-data.md](./astronomy-data.md) | [widget-settings-spec.md](../../widget-settings-spec.md) | [DESIGN.md](../../DESIGN.md)
 
 ## 1. Summary
 

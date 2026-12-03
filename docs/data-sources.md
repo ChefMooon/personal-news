@@ -345,7 +345,7 @@ The `script_runs` table already records `started_at` and `finished_at` per run. 
 No new database columns are required — the staleness value is computed at read time by joining `scripts` with the latest successful row in `script_runs`.
 
 **Display:**
-See ui-ux.md Section 7.4 for the full visual specification. In brief:
+See [Stale Script Badge](architecture/frontend.md#63-stale-script-badge) for the renderer behavior. In brief:
 - A stale script shows an amber warning indicator on its row in the Script Manager list.
 - The Script Manager nav item shows a subtle badge if one or more scripts are stale.
 - The script's detail panel shows: "Last ran: [relative timestamp] — [Run Now]".

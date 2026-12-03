@@ -1,7 +1,7 @@
 # Sports Widget — Enhanced View Modes
 
 **Status:** Ready for implementation
-**Related Docs:** [sports-widget.md](./sports-widget.md) | [widget-settings-spec.md](../widget-settings-spec.md) | [ui-ux.md](../ui-ux.md)
+**Related Docs:** [sports-widget.md](./sports-widget.md) | [widget-settings-spec.md](../widget-settings-spec.md) | [DESIGN.md](../DESIGN.md)
 **Reference Mockup:** `sports-widget-layouts.jsx` (in project root) — interactive React component showing all four views
 
 ---

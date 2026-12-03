@@ -2,7 +2,7 @@
 
 **Status:** Step 1 complete; remaining surface wiring is tracked below
 **Last Updated:** 2026-11-26
-**Related Docs:** [ui-ux.md](./ui-ux.md) | [dashboard-sports-data-sources.md](./dashboard-sports-data-sources.md)
+**Related Docs:** [DESIGN.md](./DESIGN.md) | [dashboard-sports-data-sources.md](./dashboard-sports-data-sources.md)
 
 ## Purpose
 

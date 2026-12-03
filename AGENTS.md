@@ -17,7 +17,7 @@ Read `VISION.md` and `STRATEGY.md` before planning or changing behavior. Check e
 - `docs/architecture/`: topic docs for `data-model.md`, `frontend.md`, `ipc.md`, and `ntfy-module.md`.
 - `docs/decisions/`: architecture decision records and their format. Add one for a hard-to-reverse decision.
 - `docs/SECURITY.md`: local storage, network connections, credentials, scripts, and known limits.
-- `docs/ui-ux.md`: UI and UX guidance.
+- `docs/DESIGN.md`: visual language and shared UI conventions. Read before designing, changing, or reviewing renderer UI.
 - `docs/HOW-TO-RUN.md`: source setup, native dependencies, and packaging.
 - `docs/HOW-TO-RELEASE.md`: the release process.
 - `CHANGELOG.md`: release history.

@@ -3,7 +3,7 @@
 **Project:** personal-news<br>
 **Status:** Finalized for implementation planning<br>
 **Scope:** New instance-configurable Astronomy dashboard widget<br>
-**Related docs:** [astronomy-backend.md](./astronomy-backend.md) | [weather-widget-additions.md](./weather-widget-additions.md) | [widget-settings-spec.md](../../widget-settings-spec.md) | [ui-ux.md](../../ui-ux.md)
+**Related docs:** [astronomy-backend.md](./astronomy-backend.md) | [weather-widget-additions.md](./weather-widget-additions.md) | [widget-settings-spec.md](../../widget-settings-spec.md) | [DESIGN.md](../../DESIGN.md)
 
 ## 1. Purpose and First-Release Scope
 

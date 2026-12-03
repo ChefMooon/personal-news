@@ -2,7 +2,7 @@
 
 > Status: Historical implementation plan retained for context. It is not a maintained source of truth for the current Script Manager behavior.
 >
-> Current maintained docs: [README](../../README.md), [docs/ARCHITECTURE.md](../ARCHITECTURE.md), [docs/architecture/frontend.md](../architecture/frontend.md), and [docs/ui-ux.md](../ui-ux.md).
+> Current maintained docs: [README](../../README.md), [docs/ARCHITECTURE.md](../ARCHITECTURE.md), [docs/architecture/frontend.md](../architecture/frontend.md), and [docs/DESIGN.md](../DESIGN.md).
 
 Yes, this is very possible with the current architecture. The scheduler and script persistence are already in place; the main missing pieces are mutation IPCs and Script Manager editing UI.  
 You asked for all schedule types plus full script editing and description support, so this plan includes all of that.

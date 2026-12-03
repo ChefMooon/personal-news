@@ -60,7 +60,7 @@
 - Assumptions used for this assessment:
   - The app remains a desktop Electron dashboard with local SQLite and main-process ownership of data access.
   - Existing saved weather locations are the first observer-location source.
-  - The first UI should be information-dense and non-intrusive, consistent with [ui-ux.md](../ui-ux.md).
+  - The first UI should be information-dense and non-intrusive, consistent with [DESIGN.md](../../DESIGN.md).
   - The library is used as a deterministic calculation dependency, not as a remote data provider.
 
 ## Current-State Evidence

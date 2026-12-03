@@ -3,7 +3,7 @@
 **Project:** personal-news
 **Status:** Active reference
 **Last Updated:** 2026-03-24 (rev 8)
-**Related Docs:** [data-sources.md](./data-sources.md) | [ui-ux.md](./ui-ux.md)
+**Related Docs:** [data-sources.md](./data-sources.md) | [DESIGN.md](./DESIGN.md)
 
 ---
 
@@ -221,7 +221,7 @@ The app extracts the URL, keeps the optional note, and accepts any `http` or `ht
 
 The app tracks the timestamp of the last successful ntfy poll in the `settings` table under the key `ntfy_last_polled_at` (Unix timestamp). This is updated after each successful startup, scheduled, or manual poll.
 
-The renderer fetches this value via the `reddit:getNtfyStaleness` IPC channel. If the elapsed time since `ntfy_last_polled_at` exceeds 24 hours — or if the value is null (never polled) and a topic is configured — the Saved Posts view displays the stale-poll warning banner (see ui-ux.md Section 6.0).
+The renderer fetches this value via the `reddit:getNtfyStaleness` IPC channel. If the elapsed time since `ntfy_last_polled_at` exceeds 24 hours — or if the value is null (never polled) and a topic is configured — the Saved Posts view displays the stale-poll warning banner (see [ntfy renderer behavior](architecture/ntfy-module.md#renderer-behavior)).
 
 The threshold is 24 hours because that is the default message retention period on the public ntfy.sh server. Users who self-host can extend retention, but the warning threshold is kept at 24 hours for consistency — it reflects the worst-case scenario on the public service.
 
@@ -337,4 +337,4 @@ The main process registry is responsible for lifecycle only. Renderer widgets ar
 | TD-05 | RSS polling interval | Fixed vs. user-configurable | User-configurable with a sensible default (15 min) | **Confirmed: User-configurable, default 15 minutes. Stored in `settings` table as `rss_poll_interval_minutes`. Configurable from YouTube Settings section.** |
 | TD-06 | SQLite migration library | Hand-rolled vs. `better-sqlite3-migrations` vs. `db-migrate` | Hand-rolled is simple enough given low migration volume | **Confirmed: Hand-rolled migrations. No third-party library.** |
 | TD-07 | ntfy.sh stale-poll warning | Warn user if last poll was >24h ago vs. silent | Surface a warning — messages expire after 24h on free tier | **Confirmed: Warning required in v1. Threshold: 24h. See Section 6.3.** |
-| TD-08 | Custom ntfy server URL + onboarding flow | Supported in v1 Settings vs. deferred | Support in v1 with guided first-run setup | **Confirmed: Both supported in v1. See Section 6.4 and ui-ux.md Section 8.4.** |
+| TD-08 | Custom ntfy server URL + onboarding flow | Supported in v1 Settings vs. deferred | Support in v1 with guided first-run setup | **Confirmed: Both supported in v1. See Section 6.4 and [Onboarding and feature enablement](HOW-TO-MAINTAIN-ONBOARDING.md).** |

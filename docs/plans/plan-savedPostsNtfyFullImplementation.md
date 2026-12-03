@@ -2,7 +2,7 @@
 
 > Status: Historical implementation plan retained for context. It is not the maintained source of truth for the current Saved Posts or ntfy flow.
 >
-> Current maintained docs: [README](../../README.md), [docs/ARCHITECTURE.md](../ARCHITECTURE.md), and [docs/ui-ux.md](../ui-ux.md).
+> Current maintained docs: [README](../../README.md), [docs/ARCHITECTURE.md](../ARCHITECTURE.md), and [docs/DESIGN.md](../DESIGN.md).
 
 **Objective:** Wire up the complete ntfy.sh → saved posts data pipeline with UI, onboarding, search, tags, and note support.
 

@@ -2,7 +2,7 @@
 
 > Status: Historical prototype brief retained for implementation history. It describes the original scaffold target and should not be treated as the current architectural source of truth.
 >
-> Current maintained docs: [README](../../README.md), [docs/ARCHITECTURE.md](../ARCHITECTURE.md), [docs/architecture/frontend.md](../architecture/frontend.md), and [docs/ui-ux.md](../ui-ux.md).
+> Current maintained docs: [README](../../README.md), [docs/ARCHITECTURE.md](../ARCHITECTURE.md), [docs/architecture/frontend.md](../architecture/frontend.md), and [docs/DESIGN.md](../DESIGN.md).
 
 **For:** Rapid-prototype agent
 **Project:** personal-news

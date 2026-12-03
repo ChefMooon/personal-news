@@ -5,7 +5,7 @@ update, or remove optional features without changing existing users' choices or
 deleting their data.
 
 Use this guide together with [HOW-TO-RUN.md](HOW-TO-RUN.md),
-[HOW-TO-RELEASE.md](HOW-TO-RELEASE.md), [ui-ux.md](ui-ux.md), and the
+[HOW-TO-RELEASE.md](HOW-TO-RELEASE.md), [DESIGN.md](DESIGN.md), and the
 [Playwright harness guide](../scripts/PLAYWRIGHT-HARNESS.md).
 
 ## 1. Wizard flow

@@ -3,7 +3,7 @@
 **Project:** personal-news
 **Status:** Active
 **Last Updated:** 2026-10-15
-**Related Docs:** [ui-ux.md](./ui-ux.md) | [architecture/frontend.md](./architecture/frontend.md) | [widget-design-guidelines.md](./widget-design-guidelines.md)
+**Related Docs:** [DESIGN.md](./DESIGN.md) | [architecture/frontend.md](./architecture/frontend.md) | [widget-design-guidelines.md](./widget-design-guidelines.md)
 
 ---
 
