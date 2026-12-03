@@ -1,12 +1,10 @@
 # Personal News Dashboard
 
-An Electron desktop application that brings YouTube, Reddit, saved links, and managed scripts into one configurable local-first dashboard.
-
-See [Security and privacy](docs/SECURITY.md) for information about local storage, network connections, credentials, and scripts.
+An Electron desktop application that brings YouTube, sports, weather, astronomy, saved links, and managed scripts into one configurable local-first dashboard.
 
 > **AI disclosure:** This software was built with AI assistance under human design and review. Found a problem? Please report it.
 
-## Screenshots
+See [Security and privacy](docs/SECURITY.md) for information about local storage, network connections, credentials, and scripts.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/images/dashboard-dark.png">
@@ -14,38 +12,39 @@ See [Security and privacy](docs/SECURITY.md) for information about local storage
   <img src="./docs/images/dashboard-light.png" alt="Personal News Dashboard showing the weather, sports, astronomy, saved posts and YouTube widgets">
 </picture>
 
-[More screenshots](docs/screenshots.md)
+## Download
+
+**[Download the latest Windows installer](https://github.com/ChefMooon/personal-news/releases/latest)** (`Personal-News-<version>-Setup-x64.exe`)
+
+- Windows is the only published platform.
+- The installer is unsigned, so Windows SmartScreen may show a warning. Code signing is not yet configured.
+
+## Screenshots
+
+More screenshots, in light and dark, are in the [screenshot gallery](docs/screenshots.md).
 
 ## Features
 
 - **Unified Dashboard**: View all your content sources in one place with a customizable layout
 - **YouTube Integration**: Browse recent videos and live streams from configured channels via RSS, with zero-API-call overhead for unchanged content
-- **Reddit Digest**: Weekly top posts from your favorite subreddits
 - **Saved Posts**: Save Reddit, X/Twitter, Bluesky, and other links from mobile via ntfy.sh and review them in the dashboard
 - **Script Manager**: Run Python scripts manually or on a schedule; view output and run history
+- **Sports**: Scores, schedules, and standings for the teams you follow.
+- **Astronomy**: Sun, moon, and planet times for your saved locations. Uses your Weather locations.
 - **Weather**: Track current conditions and forecasts for saved locations with per-widget display settings and threshold-based bad-weather alerts
 - **Notifications and Tray**: Optional desktop notifications plus configurable close-to-tray and minimize-to-tray behavior
 - **Drag-and-Drop Layout**: Customize your dashboard by reordering widgets
 - **Local-First**: All data is stored locally; no cloud sync or external accounts required (except API keys for data sources)
 
-## Prerequisites
+Reddit Digest was deprecated in v1.7.0. Existing digests keep working and can be exported as JSON. Saved Posts is unaffected.
 
-- **Windows 10+** for the current packaged release workflow
-- macOS 10.15+ or Linux (Ubuntu 16.04+) for source-based development and local builds
-- **API Keys** (required to configure data sources):
-  - [YouTube Data API v3 key](https://developers.google.com/youtube/registering_an_application) (for YouTube channels)
-  - [ntfy.sh topic](https://ntfy.sh/docs/subscribe/#web) (for saving links from mobile)
-  - No Reddit API key needed (public API access only)
+## Getting started
 
-## Installation
+**To launch:** Windows 10+; nothing else required.
 
-1. Download the latest Windows installer from [GitHub Releases](https://github.com/ChefMooon/personal-news/releases)
-2. Run the installer (`Personal News-*.exe`)
-3. Launch the app: it will open to the Dashboard
+**Optional setup:** A [YouTube Data API v3 key](https://developers.google.com/youtube/registering_an_application) for YouTube channels and an [ntfy.sh topic](https://ntfy.sh/docs/subscribe/#web) for Saved Posts.
 
-The repository currently has a verified and automated Windows release workflow; local build commands for macOS and Linux exist, but no equivalent published release artifacts exist for those targets.
-
-The published Windows build is currently unsigned and may produce Windows SmartScreen or reputation warnings; code signing is not yet configured. Windows is currently the only platform with published releases.
+macOS and Linux support source-based development and local builds.
 
 ## First-Run Setup
 
@@ -55,11 +54,7 @@ Personal News opens a first-run onboarding wizard:
 2. **Setup**: Follow the skippable in-app setup steps for each selected feature that requires setup (for example, adding the YouTube Data API key and channels, or setting up the ntfy.sh topic).
 3. **Finish**: Review the enabled-feature summary and finish; you can finish even when setup is incomplete.
 
-Quitting before completing onboarding leaves it eligible to appear again on a later launch.
-
-After onboarding, configure remaining details (API keys, saved locations, scheduled scripts) via Settings (see [Configuration](#configuration)). Scripts are always available and are registered manually rather than through onboarding.
-
-Once configured, your dashboard will populate with content from all enabled sources.
+Quitting before completing onboarding leaves it eligible to appear again on a later launch. After onboarding, configure remaining details (API keys, saved locations, scheduled scripts) via Settings (see [Configuration](#configuration)). Scripts are always available and are registered manually rather than through onboarding. Once configured, your dashboard will populate with content from all enabled sources.
 
 ## Daily Use
 
@@ -75,49 +70,46 @@ All settings are stored locally in the app. To reconfigure:
 
 - **Settings** → Enter or update API keys and per-source options
 - **YouTube Settings** → Enable/disable individual channels, adjust RSS polling interval
-- **Reddit Digest** → Manage tracked subreddits, week start day, and stored digest records
 - **Saved Posts Settings** → Manage your ntfy.sh topic and optional custom server URL
 - **Weather Settings** → Manage saved locations, refresh interval, units, and alert thresholds
 - **Script Manager** → Register scripts, adjust schedule intervals, view run history
 
 ## Troubleshooting
 
-**Dashboard is empty**
+<details><summary>Dashboard is empty</summary>
 
-→ Check that at least one source is configured in Settings. Ensure API keys are valid and content exists in those sources.
+Check that at least one source is configured in Settings. Ensure API keys are valid and content exists in those sources.
+</details>
 
-**YouTube widget shows nothing**
+<details><summary>YouTube widget shows nothing</summary>
 
-→ Verify your YouTube Data API v3 key and that you have added valid channel names. Check that channels are enabled (toggle in YouTube Settings).
+Verify your YouTube Data API v3 key and that you have added valid channel names. Check that channels are enabled (toggle in YouTube Settings).
+</details>
 
-**Saved Posts not updating**
+<details><summary>Saved Posts not updating</summary>
 
-→ The app polls ntfy.sh on startup and on a configurable interval afterward. Use the warning's "Sync Now" button or check that your phone is sending messages to the configured topic.
+The app polls ntfy.sh on startup and on a configurable interval afterward. Use the warning's "Sync Now" button or check that your phone is sending messages to the configured topic.
+</details>
 
-**Scripts not running**
+<details><summary>Scripts not running</summary>
 
-→ Verify the script path is valid and the file is executable. Check the run history in Script Manager for error output.
+Verify the script path is valid and the file is executable. Check the run history in Script Manager for error output.
+</details>
 
 ## Development
 
 Use Node.js 22.12 or later and npm 9 or later. Source setup, native dependencies, and packaging are in [How to Run, Package, and Release](docs/HOW-TO-RUN.md). The commands below are the `package.json` scripts.
 
-| Command                                                                                                                                                 | What it covers                                                                                | When to run                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `npm run dev`                                                                                                                                           | Starts the app with hot reload in a persistent Development profile                            | While developing                                            |
-| `npm run dev:renderer-browser`                                                                                                                          | Renderer-only preview in a browser at `http://127.0.0.1:4175/` with fixtures and a mocked API | For renderer-only UI work                                   |
-| `npm run typecheck`                                                                                                                                     | Type checks the Node and web TypeScript projects                                              | Before every pull request                                   |
-| `npm run lint:check`                                                                                                                                    | ESLint without fixing (`npm run lint` fixes)                                                  | Before every pull request                                   |
-| `npm test`                                                                                                                                              | Vitest unit tests, run with Electron's Node runtime (`npm run test:watch` watches)            | Before every pull request                                   |
-| `npm run build`                                                                                                                                         | Typecheck plus the Electron Vite production build                                             | Before a pull request that touches the build                |
-| `npm run test:renderer-browser`                                                                                                                         | Headless browser checks of dashboard pages and main routes                                    | After renderer changes                                      |
-| `npm run test:feature-enablement-browser`, `test:onboarding-browser`, `test:sync-cancel-browser`, `test:update-notifications`, `test:whats-new-browser` | Focused headless browser scenarios for those features                                         | After changes to the matching feature                       |
-| `npm run test:local-test-data`                                                                                                                          | Isolated Electron run of the fixture dashboards and fixture lifecycle                         | After changes that cross IPC, persistence, or widget layout |
-| `npm run test:dashboard-drag`, `test:dashboard-edit`, `test:onboarding`, `test:whats-new`                                                               | Interactive Electron scenarios for those behaviors                                            | After changes to the matching behavior                      |
-| `npm run test:sports-provider-resilience`, `test:ntfy-message`, `test:release-scripts`                                                                  | Script-level checks for sports providers, ntfy message parsing, and release scripts           | After changes to those areas                                |
-| `npm run build:win`, `build:mac`, `build:linux`, `build:unpack`                                                                                         | Packaged builds for a platform, or an unpacked directory build                                | When checking packaging locally                             |
-| `npm run verify:production:win`                                                                                                                         | Windows production build smoke verification                                                   | Before a release                                            |
-| `npm run format`                                                                                                                                        | Prettier write across the repository                                                          | When formatting changes are needed                          |
+| Command                         | What it covers                                                                     | When to run                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------- |
+| `npm run dev`                   | Starts the app with hot reload in a persistent Development profile                 | While developing                             |
+| `npm run typecheck`             | Type checks the Node and web TypeScript projects                                   | Before every pull request                    |
+| `npm run lint:check`            | ESLint without fixing (`npm run lint` fixes)                                       | Before every pull request                    |
+| `npm test`                      | Vitest unit tests, run with Electron's Node runtime (`npm run test:watch` watches) | Before every pull request                    |
+| `npm run build`                 | Typecheck plus the Electron Vite production build                                  | Before a pull request that touches the build |
+| `npm run verify:production:win` | Windows production build smoke verification                                        | Before a release                             |
+
+Other scenario and browser scripts are listed in [How to Run](docs/HOW-TO-RUN.md).
 
 ## Contributing
 

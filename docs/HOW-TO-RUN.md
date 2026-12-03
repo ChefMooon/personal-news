@@ -32,6 +32,19 @@ If you cloned this repo fresh and just run `npm install` and it succeeds without
 npm run dev
 ```
 
+## Test and build scripts
+
+| Command                                                                                                                                                 | What it covers                                                                                | When to run                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `npm run dev:renderer-browser`                                                                                                                          | Renderer-only preview in a browser at `http://127.0.0.1:4175/` with fixtures and a mocked API | For renderer-only UI work                                   |
+| `npm run test:renderer-browser`                                                                                                                         | Headless browser checks of dashboard pages and main routes                                    | After renderer changes                                      |
+| `npm run test:feature-enablement-browser`, `test:onboarding-browser`, `test:sync-cancel-browser`, `test:update-notifications`, `test:whats-new-browser` | Focused headless browser scenarios for those features                                         | After changes to the matching feature                       |
+| `npm run test:local-test-data`                                                                                                                          | Isolated Electron run of the fixture dashboards and fixture lifecycle                         | After changes that cross IPC, persistence, or widget layout |
+| `npm run test:dashboard-drag`, `test:dashboard-edit`, `test:onboarding`, `test:whats-new`                                                               | Interactive Electron scenarios for those behaviors                                            | After changes to the matching behavior                      |
+| `npm run test:sports-provider-resilience`, `test:ntfy-message`, `test:release-scripts`                                                                  | Script-level checks for sports providers, ntfy message parsing, and release scripts           | After changes to those areas                                |
+| `npm run build:win`, `build:mac`, `build:linux`, `build:unpack`                                                                                         | Packaged builds for a platform, or an unpacked directory build                                | When checking packaging locally                             |
+| `npm run format`                                                                                                                                        | Prettier write across the repository                                                          | When formatting changes are needed                          |
+
 ## Unit Tests
 
 ```bash
