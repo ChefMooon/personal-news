@@ -1,13 +1,13 @@
 ---
 name: release-update-rollout
 type: orc-plan
-status: IN_REVIEW
+status: COMPLETE
 source_brainstorm: none
 planner: claude/captain-holt (written directly, not via /orc-plan)
 implementer: codex gpt-6.1-terra medium (after opencode stopped)
 dispatch: ctx_de0337b61120
 created: 2026-11-17
-phases: 8/9
+phases: 9/9
 size: L
 files: 28
 plan_time: n/a
@@ -185,4 +185,8 @@ User authorized smallest fix of unused maxBytes (src/main/security/network.ts:29
 ### 7. Implementer report (2026-11-17)
 STATUS partial. P0-P7 done via luna subagents (P1-P7 each + luna_fix_1 for lint); P8 human-only. Checks: test:release-scripts 85 pass; npm test 791 pass; test:whats-new pass; typecheck pass; lint:check pass (0 errors, 1321 warnings); check-version-consistency and check-changelog pass; workflow YAML/graph pass; canonical hashes pass; git diff --check pass. FAILED: verify:production:win (packaged smoke: Chromium cache access denied, no smoke-test-report.json). P5: delete case (old helper removed, release:notes removed). Audit A-F: all pass, C7/C10 n/a. Deviations: AGENTS.md, docs/HOW-TO-RUN.md, src/main/security/network.ts (authorized); P1 lint autofix touched ~50 unrelated files, restored, but git status still lists them modified with no content diff (CRLF); rename staged. Full report: personal-news-release-rollout-report.txt (temp).
 cost: stage=implement harness=codex model=gpt-6.1-terra/medium (as launched) time=22:27 to 01:26 UTC (~3h) usage=n/a (not re-probed). Earlier cost: stage=implement harness=opencode time=~1.5min, stopped on quota.
+### 8. Verification and manual completion (2026-12-03)
+The earlier Windows production smoke failure and installer filename mismatch were addressed in commit `ee5c741`. The implementer reported `npm run verify:production:win` passed with the installed app running, `npm test -- --maxWorkers=2` passed 889 tests, `npm run test:release-scripts` passed 88 tests, and `npm run lint:check` passed with zero warnings. Independent review found no remaining blockers after fixes. Following the final test-only change to isolate the negative smoke test, the focused smoke and artifact tests and `git diff --check` passed independently; the full production verification was not rerun after that change. Electron emitted a `NODE_OPTIONS` warning during the earlier successful verification.
+
+The owner confirmed on 2026-12-03 that they completed the manual verification and that a release this week fully tested the release flow. GitHub shows `v1.7.0` published on 2026-12-01 with `latest.yml` and the expected hyphenated Windows installer and blockmap. The owner's confirmation is the evidence for P8; the publication record alone does not establish the manual checks. P8 is complete.
 <!-- run-log-end -->
