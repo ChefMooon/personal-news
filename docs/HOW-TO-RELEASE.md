@@ -52,8 +52,13 @@ for the retry run and verifies the existing draft again.
 
 ## Adding macOS or Linux
 
-Use the **Add macOS or Linux later** checklist in the shared
-`C:\Users\justi\.claude\skills\release-skill-maintenance\references\release.config.md`
-reference. Update the platform configuration, workflow build and verification
-dependencies, and Electron build targets together. Confirm asset patterns
-against a real build, then run the release audit before enabling that platform.
+1. In `release.config.json`, enable the platform (`platforms.macos.enabled` or
+   `platforms.linux.enabled`). Copy its asset patterns from
+   `release.config.example.json` and correct them against a real build.
+2. Add the platform's build job to `.github/workflows/release.yml` and add that
+   job to the `needs` of the `verify` job.
+3. Add any signing or notarization secrets the platform needs to the repository.
+4. Add the macOS or Linux targets to `build` in `package.json` and keep
+   `releaseType: draft`.
+5. Run the release audit, then check that a draft contains every platform's
+   assets before publishing it.
