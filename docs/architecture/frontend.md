@@ -377,7 +377,7 @@ src/renderer/src/
 │   ├── weather/              WeatherWidget, Small/Medium/Large layouts, WeatherSettingsPanel, WeatherSettingsTab
 │   └── astronomy/            AstronomyWidget, Small/Medium/Large layouts, AstronomyPrimitives, AstronomySettingsPanel
 ├── components/
-│   ├── ui/                   shadcn/ui owned copies (alert-dialog, badge, button, card, dialog, input, scroll-area, select, separator, switch, sync-button, tabs, tooltip)
+│   ├── ui/                   shadcn/ui owned copies (alert-dialog, badge, button, card, clearable-input, dialog, input, scroll-area, select, separator, switch, sync-button, tabs, tooltip)
 │   ├── onboarding/           OnboardingGate, OnboardingWizard, and per-step components
 │   ├── icons/                Icon sets (sports)
 │   ├── Sidebar.tsx

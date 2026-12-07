@@ -12,7 +12,6 @@ import { Button } from "../components/ui/button";
 import { SyncButton } from "../components/ui/sync-button";
 import { useSyncButton } from "../hooks/useSyncState";
 import { formatStoppedNote, type SyncCancelFields } from "../../../shared/sync";
-import { Input } from "../components/ui/input";
 import {
   Select,
   SelectContent,
@@ -28,6 +27,7 @@ import { StreamPanel } from "../modules/youtube/StreamPanel";
 import { VideoCard } from "../modules/youtube/VideoCard";
 import { VideoCarousel } from "../modules/youtube/VideoCarousel";
 import { CheckCheck, Search, Youtube } from "lucide-react";
+import { ClearableInput } from "../components/ui/clearable-input";
 import {
   getYouTubeLifecycleSortTime,
   inferMediaType,
@@ -569,17 +569,18 @@ function YouTubePageContent(): React.ReactElement {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[220px] flex-1 max-w-md">
+        <div className="min-w-[220px] flex-1 max-w-md">
           <label htmlFor="youtube-search" className="sr-only">
             Search videos
           </label>
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+          <ClearableInput
             id="youtube-search"
             value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
+            onValueChange={handleSearchChange}
+            leadingIcon={Search}
+            clearLabel="Clear search"
             placeholder="Search videos..."
-            className="h-9 pl-9"
+            className="h-9"
           />
         </div>
 

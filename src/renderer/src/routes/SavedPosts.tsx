@@ -40,6 +40,7 @@ import { Button } from "../components/ui/button";
 import { SyncButton } from "../components/ui/sync-button";
 import { useSyncButton } from "../hooks/useSyncState";
 import { Input } from "../components/ui/input";
+import { ClearableInput } from "../components/ui/clearable-input";
 import {
   Tooltip,
   TooltipContent,
@@ -897,17 +898,18 @@ function SavedPostsContent(): React.ReactElement {
 
       {/* Filters */}
       <div className="flex items-center gap-3 mb-4">
-        <div className="relative flex-1 max-w-xs">
+        <div className="flex-1 max-w-xs">
           <label htmlFor="saved-posts-search" className="sr-only">
             Search posts
           </label>
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
+          <ClearableInput
             id="saved-posts-search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onValueChange={setSearch}
+            leadingIcon={Search}
+            clearLabel="Clear search"
             placeholder="Search posts..."
-            className="pl-9 h-9"
+            className="h-9"
           />
         </div>
         <Select value={source ?? "_all"} onValueChange={handleSourceChange}>

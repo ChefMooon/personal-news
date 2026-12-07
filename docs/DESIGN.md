@@ -26,11 +26,29 @@ Dashboard edit mode supports moving widgets with a dedicated drag handle or dire
 
 ## Controls and feedback
 
-Start with the shared renderer controls, including `Button`, `Card`, `Dialog`, `AlertDialog`, `Input`, `Select`, `Switch`, `Tabs`, `Tooltip`, and `Badge`. Use text labels for unfamiliar actions. Give compact icon buttons an accessible name and a tooltip that works with keyboard focus. Use confirmation dialogs for irreversible actions such as clearing saved data. See [Shared UI components](../src/renderer/src/components/ui).
+Start with the shared renderer controls, including `Button`, `Card`, `Dialog`, `AlertDialog`, `Input`, `ClearableInput`, `Select`, `Switch`, `Tabs`, `Tooltip`, and `Badge`. Use text labels for unfamiliar actions. Give compact icon buttons an accessible name and a tooltip that works with keyboard focus. Use confirmation dialogs for irreversible actions such as clearing saved data. See [Shared UI components](../src/renderer/src/components/ui).
 
 Distinguish loading, empty, disabled, stale, and error states. Put progress and recovery actions near the affected content. Keep stale warnings non-blocking so cached content stays usable. Pair warning or success colors with text or an icon that communicates the state. See [Widget data and interaction states](widget-design-guidelines.md#data-and-interaction-states) and [ntfy renderer behavior](architecture/ntfy-module.md#renderer-behavior).
 
 Use themed update cards for background update feedback. A downloaded update offers release notes and an explicit **Install and restart** action. The notification close control is labeled **Close notification** and has a **Close** tooltip. See [UpdateToast](../src/renderer/src/components/UpdateToast.tsx).
+
+## Text inputs
+
+Every new single-line, editable, free-text field has a clear (x) button. Use [ClearableInput](../src/renderer/src/components/ui/clearable-input.tsx). This includes search, name and label, tag, URL, email, and add-a-source fields, and inline rename editors.
+
+The button sits inside the field, aligned right, and appears only when the field has text. Activating it empties the field and returns focus to it. It does not submit the form or reset other filters or sorting. It is keyboard reachable, has an accessible name, and has a tooltip. Name it for the field's purpose where that helps, such as **Clear search**. Do not show it while the field is disabled or read-only.
+
+Exempt:
+
+- multiline fields (`textarea`)
+- passwords, API keys, and other credential fields, including while revealed
+- numeric values, whether `type="number"` or a numeric or decimal `inputMode`
+- date, time, color, range, checkbox, radio, and file controls
+- fields that only display a value (permanently read-only or disabled)
+- `Select` and select-like controls, including a combobox that manages its own selection
+- command inputs, such as a command palette
+
+Existing inputs are not retrofitted unless a task asks for it.
 
 ## Settings and setup
 

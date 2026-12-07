@@ -63,6 +63,153 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+async function checkSearchClear(page, { label, slug }) {
+  const field = page.getByRole("textbox", { name: label, exact: true });
+  const clearButton = page.getByRole("button", {
+    name: "Clear search",
+    exact: true,
+  });
+  assert(
+    (await clearButton.count()) === 0,
+    `${label}: clear button should be absent while the field is empty`,
+  );
+  const emptyFieldLayout = await field.evaluate((input) => {
+    const box = input.getBoundingClientRect();
+    const style = getComputedStyle(input);
+    return {
+      x: box.x,
+      y: box.y,
+      width: box.width,
+      height: box.height,
+      paddingLeft: style.paddingLeft,
+      paddingRight: style.paddingRight,
+    };
+  });
+  const assertFieldLayout = async (state) => {
+    const layout = await field.evaluate((input) => {
+      const box = input.getBoundingClientRect();
+      const style = getComputedStyle(input);
+      return {
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+        paddingLeft: style.paddingLeft,
+        paddingRight: style.paddingRight,
+      };
+    });
+    assert(
+      ["x", "y", "width", "height"].every(
+        (key) => Math.abs(layout[key] - emptyFieldLayout[key]) < 0.5,
+      ) &&
+        layout.paddingLeft === emptyFieldLayout.paddingLeft &&
+        layout.paddingRight === emptyFieldLayout.paddingRight,
+      `${label}: field geometry or text padding shifted while ${state}`,
+    );
+  };
+  const filterSelection = await page
+    .getByRole("combobox")
+    .evaluateAll((selects) => selects.map((select) => select.textContent));
+
+  await field.fill("Synthetic");
+  await assertFieldLayout("typing");
+  await clearButton.waitFor({ state: "visible" });
+  const [fieldBox, buttonBox] = await Promise.all([
+    field.boundingBox(),
+    clearButton.boundingBox(),
+  ]);
+  assert(fieldBox && buttonBox, `${label}: input or clear button has no box`);
+  const rightGap = fieldBox.x + fieldBox.width - buttonBox.x - buttonBox.width;
+  assert(
+    rightGap >= 0 && rightGap <= 8,
+    `${label}: clear button is ${rightGap}px from the field's right edge`,
+  );
+  const centerOffset = Math.abs(
+    fieldBox.y + fieldBox.height / 2 - (buttonBox.y + buttonBox.height / 2),
+  );
+  assert(
+    centerOffset <= 1,
+    `${label}: clear button is vertically offset by ${centerOffset}px`,
+  );
+
+  await clearButton.click();
+  assert((await field.inputValue()) === "", `${label}: click did not clear`);
+  await assertFieldLayout("clearing by click");
+  assert(
+    (await clearButton.count()) === 0,
+    `${label}: clear button remained after click`,
+  );
+  assert(
+    await field.evaluate((input) => input === document.activeElement),
+    `${label}: click did not return focus to the field`,
+  );
+  assert(
+    JSON.stringify(
+      await page
+        .getByRole("combobox")
+        .evaluateAll((selects) => selects.map((select) => select.textContent)),
+    ) === JSON.stringify(filterSelection),
+    `${label}: clearing changed another filter selection`,
+  );
+
+  await field.fill("Synthetic");
+  await field.focus();
+  await field.press("Tab");
+  assert(
+    await clearButton.evaluate((button) => button === document.activeElement),
+    `${label}: Tab did not focus the clear button`,
+  );
+  await page
+    .getByRole("tooltip", { name: "Clear search", exact: true })
+    .waitFor({
+      state: "visible",
+    });
+  await clearButton.press("Enter");
+  assert((await field.inputValue()) === "", `${label}: Enter did not clear`);
+  await assertFieldLayout("clearing by keyboard");
+  assert(
+    (await clearButton.count()) === 0,
+    `${label}: clear button remained after Enter`,
+  );
+  assert(
+    await field.evaluate((input) => input === document.activeElement),
+    `${label}: Enter did not return focus to the field`,
+  );
+
+  const originalViewport = page.viewportSize();
+  const originalTheme = await page.evaluate(() =>
+    document.documentElement.getAttribute("data-theme"),
+  );
+  try {
+    for (const [width, height] of [
+      [900, 600],
+      [1600, 1400],
+    ]) {
+      await page.setViewportSize({ width, height });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((value) => {
+          document.documentElement.setAttribute("data-theme", value);
+        }, theme);
+        await field.fill("Synthetic");
+        const screenshot = path.join(
+          artifactDir,
+          `search-clear-${slug}-${width}x${height}-${theme}.png`,
+        );
+        await page.screenshot({ path: screenshot, fullPage: true });
+        await field.fill("");
+      }
+    }
+  } finally {
+    await page.evaluate((value) => {
+      if (value === null)
+        document.documentElement.removeAttribute("data-theme");
+      else document.documentElement.setAttribute("data-theme", value);
+    }, originalTheme);
+    if (originalViewport) await page.setViewportSize(originalViewport);
+    await field.fill("");
+  }
+}
+
 try {
   await server.listen();
   const address = server.httpServer.address();
@@ -463,6 +610,8 @@ try {
       { timeout: 10000 },
     );
     await page.waitForTimeout(100);
+    if (route.moduleId === "youtube")
+      await checkSearchClear(page, { label: "Search videos", slug: "youtube" });
     if (route.moduleId === "sports") {
       const events = fixtureManifest.sportsEvents;
       assert(
@@ -793,6 +942,11 @@ try {
         "Clearing the note did not save null through the existing IPC",
       );
     }
+    if (route.moduleId === "saved_posts")
+      await checkSearchClear(page, {
+        label: "Search posts",
+        slug: "saved-posts",
+      });
     const screenshot = path.join(
       artifactDir,
       `route-${route.moduleId ?? "settings"}.png`,
