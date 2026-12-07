@@ -85,15 +85,70 @@ try {
     `Sports sync button should preserve its box when progress appears: ${JSON.stringify({ idleBox, runningBox })}`,
   );
 
-  const ring = stop.locator("svg circle").nth(1);
+  const ring = stop.locator('svg circle[data-sync-ring-part="progress"]');
+  const activity = stop.locator('svg circle[data-sync-ring-part="activity"]');
+  const ringSvg = stop.locator("svg").first();
   const circumference = 2 * Math.PI * 10;
-  const initialOffset = Number(await ring.getAttribute("stroke-dashoffset"));
+  const assertProgress = async (completed) => {
+    await page.evaluate(
+      ({ syncKey, count }) =>
+        window.__rendererBrowserSetSyncProgress(syncKey, count, 8),
+      { syncKey: key, count: completed },
+    );
+    await page.waitForFunction(
+      ({ selector, expected }) => {
+        const node = document.querySelector(selector);
+        return (
+          node &&
+          Math.abs(Number(node.getAttribute("stroke-dashoffset")) - expected) <=
+            0.2
+        );
+      },
+      {
+        selector:
+          '[data-widget-instance-id="pn_dev_fixture_widget_sports_large"] [data-sync-ring-part="progress"]',
+        expected: circumference * (1 - completed / 8),
+      },
+    );
+    const offset = Number(await ring.getAttribute("stroke-dashoffset"));
+    assert(
+      closeEnough(offset, circumference * (1 - completed / 8)),
+      `Expected ring offset for ${completed} of 8, got ${offset}`,
+    );
+    const activityStyle = await activity.evaluate((node) => ({
+      animationName: getComputedStyle(node).animationName,
+      display: getComputedStyle(node).display,
+    }));
+    assert(
+      activityStyle.animationName !== "none" &&
+        activityStyle.display !== "none",
+      `Activity segment should be visible and animated at ${completed} of 8: ${JSON.stringify(activityStyle)}`,
+    );
+  };
+  await assertProgress(0);
+  const activityPaintsLast = await ringSvg.evaluate((svg) => {
+    const parts = [...svg.querySelectorAll("circle")];
+    return parts.at(-1)?.getAttribute("data-sync-ring-part") === "activity";
+  });
   assert(
-    closeEnough(initialOffset, circumference * (1 - 3 / 8)),
-    `Expected ring offset for 3 of 8, got ${initialOffset}`,
+    activityPaintsLast,
+    "Activity segment should be last in SVG paint order",
   );
+  await assertProgress(7);
+  await assertProgress(8);
+  await assertProgress(3);
   await page.mouse.move(0, 0);
   await stop.hover();
+  await page.waitForFunction(() => {
+    const ring = document.querySelector(
+      '[data-widget-instance-id="pn_dev_fixture_widget_sports_large"] svg:has(circle[data-sync-ring-part="progress"])',
+    );
+    return ring && getComputedStyle(ring).opacity === "0";
+  });
+  assert(
+    (await ringSvg.evaluate((node) => getComputedStyle(node).opacity)) === "0",
+    "Sports progress ring should hide on hover",
+  );
   const tooltip = page.getByRole("tooltip");
   await tooltip.getByText("Stop sync", { exact: true }).waitFor();
   assert(
@@ -109,6 +164,12 @@ try {
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
   await stop.focus();
+  await page.waitForFunction(() => {
+    const ring = document.querySelector(
+      '[data-widget-instance-id="pn_dev_fixture_widget_sports_large"] svg:has(circle[data-sync-ring-part="progress"])',
+    );
+    return ring && getComputedStyle(ring).opacity === "0";
+  });
   assert(
     await stop.evaluate((node) => node.matches(":focus-visible")),
     "Sports Sync control should show keyboard focus",
@@ -116,6 +177,10 @@ try {
   assert(
     (await xIcon.evaluate((node) => getComputedStyle(node).opacity)) === "1",
     "Sports cancel X should appear on keyboard focus",
+  );
+  assert(
+    (await ringSvg.evaluate((node) => getComputedStyle(node).opacity)) === "0",
+    "Sports progress ring should hide on keyboard focus",
   );
 
   const status = sportsWidget.getByRole("status");
@@ -158,6 +223,11 @@ try {
   assert(
     transitionProperty === "none",
     `Reduced motion should remove the ring transition, got ${transitionProperty}`,
+  );
+  assert(
+    (await activity.evaluate((node) => getComputedStyle(node).display)) ===
+      "none",
+    "Reduced motion should hide the activity segment",
   );
 
   await page.getByRole("link", { name: "YouTube" }).click();

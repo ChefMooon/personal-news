@@ -10,6 +10,7 @@ The format follows Keep a Changelog, and this project uses Semantic Versioning.
 
 - Added a clear button to the search fields on the Saved Posts and YouTube pages.
 - Added a progress ring and progress details to Sports sync controls.
+- Added a subtle orbiting activity cue to the Sports sync progress ring, hidden under reduced-motion preferences.
 
 ### Fixed
 

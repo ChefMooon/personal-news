@@ -177,6 +177,40 @@ describe("SyncButton", () => {
     expect(markup).not.toContain("lucide-loader-circle");
   });
 
+  it("renders progress before the orbiting activity segment at expected offsets", () => {
+    const renderRing = (completed: number, total: number) =>
+      renderToStaticMarkup(
+        <TooltipProvider>
+          <SyncButton
+            status="syncing"
+            progress={{ completed, total }}
+            onClick={vi.fn()}
+          />
+        </TooltipProvider>,
+      );
+    const markup = renderRing(0, 8);
+    const trackIndex = markup.indexOf('class="text-current opacity-25"');
+    const progressIndex = markup.indexOf('data-sync-ring-part="progress"');
+    const activityIndex = markup.indexOf('data-sync-ring-part="activity"');
+    expect(trackIndex).toBeGreaterThanOrEqual(0);
+    expect(progressIndex).toBeGreaterThan(trackIndex);
+    expect(activityIndex).toBeGreaterThan(progressIndex);
+    expect(markup).toContain('stroke-dashoffset="62.83185307179586"');
+    expect(markup).toContain(
+      'stroke-dasharray="12.566370614359172 50.26548245743669"',
+    );
+    expect(markup).toContain(
+      "origin-[12px_12px] text-foreground opacity-65 motion-safe:animate-[spin_1.8s_linear_infinite] motion-reduce:hidden",
+    );
+    expect(markup).toContain(
+      "group-hover/sync:opacity-0 group-focus-visible/sync:opacity-0",
+    );
+
+    expect(renderRing(7, 8)).toContain('stroke-dashoffset="7.853981633974483"');
+    expect(renderRing(8, 8)).toContain('stroke-dashoffset="0"');
+    expect(renderRing(9, 4)).toContain('stroke-dashoffset="0"');
+  });
+
   it("keeps the unknown progress spinner markup unchanged", () => {
     const markup = renderToStaticMarkup(
       <TooltipProvider>

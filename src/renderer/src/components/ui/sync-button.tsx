@@ -85,7 +85,20 @@ function ProgressRing({ progress }: { progress: SyncProgress }) {
         strokeLinecap="round"
         strokeDasharray={circumference}
         strokeDashoffset={circumference * (1 - ratio)}
+        data-sync-ring-part="progress"
         className="text-primary transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none"
+      />
+      <circle
+        cx="12"
+        cy="12"
+        r="10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeDasharray={`${circumference * 0.2} ${circumference * 0.8}`}
+        data-sync-ring-part="activity"
+        className="origin-[12px_12px] text-foreground opacity-65 motion-safe:animate-[spin_1.8s_linear_infinite] motion-reduce:hidden"
       />
     </svg>
   );

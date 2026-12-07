@@ -227,7 +227,9 @@ total. Until the total is known, keep the spinner. Include the exact secondary
 tooltip text “Syncing N of M” when progress is known. Announce progress at
 quartile boundaries instead of on every item. Other sources retain the
 spinner. Under reduced motion, suppress spinner animation and the ring's
-progress transition.
+progress transition. The ring places a short activity segment over its track
+and progress arc; the activity segment is visible from 0 of N through N of N.
+Hide the activity segment under reduced-motion preferences.
 
 Make the states that apply to the widget distinct and understandable:
 
