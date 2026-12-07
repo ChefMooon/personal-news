@@ -1,6 +1,6 @@
 {
   "name": "personal-news",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Personal News Dashboard",
   "license": "MIT",
   "main": "./out/main/index.js",
