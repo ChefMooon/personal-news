@@ -153,6 +153,17 @@ try {
       });
     });
     const page = await context.newPage();
+    const weatherViews = fixtures.views.filter((view) => view.id !== presets.fixtureViewId("reddit_digest"));
+    await page.addInitScript((views) => {
+      if (location.pathname !== "/") return;
+      sessionStorage.setItem("__rendererBrowserScenario", JSON.stringify({
+        settingsOverrides: { reddit_digest_enabled: "false" },
+        dashboardViewsOverride: {
+          view_order: views.map((view) => view.id),
+          views: Object.fromEntries(views.map((view) => [view.id, view])),
+        },
+      }));
+    }, weatherViews);
     await page.clock.setFixedTime(new Date("2026-06-15T12:00:00Z"));
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -160,17 +171,32 @@ try {
       ["youtube", "/youtube"],
       ["saved-posts", "/saved-posts"],
       ["sports", "/sports"],
+      ["weather", "/"],
       ["astronomy", "/astronomy/details"],
       ["scripts", "/scripts"],
     ]) {
       if (process.argv.length > 3 && !process.argv.slice(3).includes(name))
         continue;
+      await page.setViewportSize(name === "weather" ? { width: 1680, height: 1900 } : VIEWPORT);
       await page.goto(`http://127.0.0.1:${port}${route}`, {
         waitUntil: "networkidle",
       });
       await page.locator("main").first().waitFor();
+      if (name === "weather") {
+        await page.locator('[data-dashboard-tab-id="pn_dev_fixture_dashboard_weather"]').click();
+        await page.getByText("Fixture City").first().waitFor();
+        await page.getByText("Fixture Atoll").first().waitFor();
+        await page.locator("body").click({ position: { x: 5, y: 5 } });
+        await page.mouse.move(0, 0);
+      }
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(2000);
+      if (name === "weather") {
+        if (await page.getByText("Reddit Digest", { exact: true }).count())
+          throw new Error("Reddit Digest is present in the Weather capture");
+        if (await page.evaluate(() => window.api.invoke("settings:get", "reddit_digest_enabled")) !== "false")
+          throw new Error("Reddit Digest was not disabled in the Weather fixture");
+      }
       if (name === "saved-posts") {
         const skip = page.getByRole("button", { name: "Skip Setup" });
         if (await skip.isVisible()) await skip.click();

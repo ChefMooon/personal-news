@@ -34,6 +34,14 @@ These screenshots use synthetic fixture data.
   <img src="images/sports-light.png" alt="Sports teams and upcoming matchups">
 </picture>
 
+## Weather
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/weather-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="images/weather-light.png">
+  <img src="images/weather-light.png" alt="Weather widgets showing synthetic locations, current conditions, forecasts, and astronomy details">
+</picture>
+
 ## Astronomy details
 
 <picture>
